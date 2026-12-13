@@ -142,16 +142,37 @@ function groupDb(g){
   return{collection:c=>({onSnapshot(f){subs.push([c,f]);pull()}}),async patch(k,ops){const j=await rpc('ds_patch',{p_k:k,p_ops:ops},g);take(k,j.body,j.seq);return j.body},stop(){off=true;clearTimeout(t)},pull,emit};
 }
 const loginCard=()=>!canLogin()?'':group?`<div class="card"><div class="row"><span class="g"><b>Groep ${esc(group.name)}</b><br><span class="soft">Laat anderen met deze groepsnaam inloggen, dan zien jullie dezelfde scores.</span></span><button class="b lite" data-a="logout">Uitloggen</button></div></div>`
- :`<form class="card" data-f="login"><h2>Speel samen op elke gsm</h2><p class="soft">Geen account nodig, de groepsnaam is genoeg. Wie hem kent, kan alle scores zien en aanpassen. Kies dus een naam die niemand zomaar raadt.</p><label>Groepsnaam<input id="lg" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="bijvoorbeeld zatte zeven 42"></label><div id="lerr"></div><div class="two"><button class="b sun">Inloggen</button><button type="button" class="b lite" data-a="newgroup">Nieuwe groep</button></div></form>`;
+ :`<form class="card" data-f="login"><h2>Samen volgen? Hoeft niet</h2><p class="soft">Eén gsm is genoeg: jij vult alles in voor iedereen. Wil je de scores op meer gsm's zien, kies dan een groepsnaam. Wie die kent, kan alles zien en aanpassen, dus neem een naam die niemand zomaar raadt.</p><label>Groepsnaam<input id="lg" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="bijvoorbeeld zatte zeven 42"></label><div id="lerr"></div><div class="two"><button class="b sun">Inloggen</button><button type="button" class="b lite" data-a="newgroup">Nieuwe groep</button></div></form>`;
 const LOGERR={login:'Deze groep bestaat niet. Kijk de naam na of maak een nieuwe groep.',exists:'Deze groepsnaam bestaat al. Kies een andere, of klik op Inloggen als het jullie groep is.',short:'Geef een groepsnaam van 6 tot 40 tekens.',full:'Er kunnen nu geen groepen meer bij.'};
-async function login(f){
-  const g={name:$('#lg').value.trim().replace(/\s+/g,' ').toLowerCase()},bad=e=>{const b=$('#lerr');if(b)b.innerHTML=LOGERR[e]?err(LOGERR[e]):err('Controleer je internet en probeer opnieuw.','Geen verbinding.')};
+async function login(f,name=$('#lg').value){
+  const g={name:name.trim().replace(/\s+/g,' ').toLowerCase()},bad=e=>{const b=$('#lerr');if(b)b.innerHTML=LOGERR[e]?err(LOGERR[e]):err('Controleer je internet en probeer opnieuw.','Geen verbinding.')};
   if(g.name.length<6)return bad('short');
-  try{await rpc(f,{},g)}catch(e){return bad(e.error)}
+  try{await rpc(f,{},g)}catch(e){bad(e.error);return false}
+  if(group)leave();
   group=g;try{localStorage.setItem(GK,JSON.stringify(g))}catch{}
   /* wat al op dit toestel stond, gaat mee naar de groep */
-  for(const c of COLS)for(const id in S[c]){dirty[c+'/'+id]=1;delete B[c+'/'+id]}keep();draw();connect();
+  for(const c of COLS)for(const id in S[c]){dirty[c+'/'+id]=1;delete B[c+'/'+id]}keep();draw();connect();return true;
 }
+function leave(){db?.stop?.();db=null;group=null;S={players:{},games:{},sessions:{}};B={};dirty={};for(const c of COLS)delete last[c];pick=[];sync='wait';try{localStorage.removeItem(GK)}catch{}keep()}
+
+/* ---------- uitnodiging: link met groep en spel achter #, dat deel gaat nooit naar de webserver ---------- */
+let invite=null, openId=null;
+const inviteUrl=id=>location.origin+location.pathname+'#'+new URLSearchParams({g:group.name,s:id});
+function readInvite(){
+  if(!OWN||!location.hash)return;const p=new URLSearchParams(location.hash.slice(1)),g=p.get('g'),s=p.get('s');
+  if(g&&g.length>=6&&g.length<=40)invite={g:g.toLowerCase(),s:/^[a-z0-9]{1,40}$/.test(s||'')?s:null};
+  try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
+}
+const openShared=()=>{if(openId&&S.sessions[openId]){const id=openId;openId=null;go('play',{id})}};
+async function join_(){
+  const v=invite;invite=null;
+  if(group?.name===v.g){openId=v.s;connect();return openShared()}
+  const n=Object.keys(dirty).length,local=!group&&Object.keys(S.sessions).length;
+  if(!await ask(`Meevolgen met groep ${v.g}?`+(group?` Je verlaat dan groep ${group.name}. Die scores blijven daar bewaard.${n?' Let op: wat nog niet doorgestuurd is, ben je kwijt.':''}`:local?' De spellen op dit toestel komen dan ook in die groep.':''),'Meevolgen'))return connect();
+  V.v!=='home'&&go('home');
+  if(await login('ds_login',v.g)){openId=v.s;openShared();setTimeout(()=>openId=null,15000)}else if(group)connect();
+}
+addEventListener('hashchange',()=>{readInvite();if(invite&&!locked())join_()});
 
 /* ---------- opslag: lokaal eerst, daarna naar de gedeelde databank ---------- */
 const TYPES={bid:'Slagen voorspellen',points:'Punten invullen',tap:'Namen aantikken'};
@@ -235,10 +256,11 @@ const setSync=s=>{if(sync!==s){sync=s;const n=$('#sync');if(n)n.textContent=sync
 const syncText=()=>OWN?(!group?'Scores staan op dit toestel.':sync==='ok'?'Alles is bewaard bij je groep.':sync==='login'?'Deze groep bestaat niet meer. Log uit en maak een nieuwe.':'Geen verbinding. Scores staan veilig op dit toestel en worden later doorgestuurd.'):sync==='ok'?'Alles is bewaard in je account.':sync==='wait'?'Verbinding met je account zoeken. Scores staan intussen veilig op dit toestel.':'Scores staan nu enkel op dit toestel.';
 async function connect(){
   if(locked())return;
+  if(invite)return join_();
   if(OWN)db=canLogin()&&group?groupDb(group):null;
   else try{db=await window.claude?.use?.('db')}catch{}
   if(!db)return setSync('bad');
-  const D=db;for(const c of COLS)D.collection(c).onSnapshot(q=>{if(D===db){last[c]=q;ingest(c)}},()=>setSync('bad'));
+  const D=db;for(const c of COLS)D.collection(c).onSnapshot(q=>{if(D===db){last[c]=q;ingest(c);openShared()}},()=>setSync('bad'));
   flush();
 }
 /* niet hertekenen terwijl iemand typt */
@@ -398,7 +420,7 @@ play(){
   return top_(g.name,'home',`<button class="b line" data-a="finish" ${s.rounds.length?'':'disabled hidden'}>Afronden</button>`)+
   `<div class="stand">${rk.map(x=>`<div class="${s.rounds.length&&x.n===rk[0].n?'first':''}"><span>${esc(nm(x.p,s))}</span><b>${num(x.n)}</b></div>`).join('')}</div>
   ${hit&&!ed?`<div class="card"><div class="row"><p class="g"><b>${g.target} ${esc(g.unit)} bereikt.</b> Het spel is uit.</p><button class="b sun" data-a="finish">Afronden</button></div></div>`:''}
-  <section class="card"><div class="row"><h2 class="g">${ed?'Ronde '+no+' verbeteren':'Ronde '+no}</h2>${ed?'<button class="b lite" data-a="canceledit">Annuleren</button>':''}</div>${ROUND[g.type](s,c,no)}</section>`+graph(s)+sheet(s,true)+(s.fin?'':'<div class="wrap"><button class="b line" data-a="delsess">Spel weggooien</button></div>')},
+  <section class="card"><div class="row"><h2 class="g">${ed?'Ronde '+no+' verbeteren':'Ronde '+no}</h2>${ed?'<button class="b lite" data-a="canceledit">Annuleren</button>':''}</div>${ROUND[g.type](s,c,no)}</section>`+(canLogin()?`<button class="b line" data-a="share" data-id="${esc(V.id)}">Laat iemand meevolgen</button>`:'')+graph(s)+sheet(s,true)+(s.fin?'':'<div class="wrap"><button class="b line" data-a="delsess">Spel weggooien</button></div>')},
 
 done(){
   const s=S.sessions[V.id];if(!s)return VIEW.history();
@@ -407,6 +429,12 @@ done(){
   <div class="card">${rk.map(x=>`<div class="row"><b style="width:1.6em">${rk.findIndex(y=>y.n===x.n)+1}.</b>${av(x.p,s)}<span class="g">${esc(nm(x.p,s))}</span><b class="${cls(x.n)}">${num(x.n)}</b></div>`).join('')}</div>
   <button class="b sun wide" data-a="again">Nog eens met dezelfde spelers</button>${graph(s)}${sheet(s)}
   <div class="wrap"><button class="b line" data-a="reopen">Heropenen om te verbeteren</button></div>`},
+
+share(){
+  const s=S.sessions[V.id];if(!s)return VIEW.home();
+  return top_('Meevolgen','toplay')+(group?`<div class="card"><h2>Stuur deze link</h2><p>Wie hem opent en de code van de app ingeeft, zit meteen in dit spel. Jullie zien elkaars invoer na enkele seconden.</p><label>Link<input id="slink" type="text" readonly value="${esc(inviteUrl(V.id))}"></label><div class="wrap"><button class="b sun" data-a="sendlink">Versturen</button><button class="b lite" data-a="copylink">Kopiëren</button></div><div id="smsg" role="status"></div></div>
+  <div class="card"><h2>Lukt de link niet?</h2><p>Laat de ander op het beginscherm inloggen met deze groepsnaam:</p><p class="info"><b>${esc(group.name)}</b></p><p class="soft">Wie meevolgt, ziet ook de andere spellen van deze groep en kan scores invullen en verbeteren.</p></div>`
+  :`<div class="card"><h2>Samen hetzelfde spel zien</h2><p>Eén gsm is genoeg om te spelen. Wil iemand toch mee kijken of invullen, maak dan een link voor dit spel.</p><p class="soft">Je spellen worden daarvoor online bewaard in een eigen groep.</p><div id="lerr"></div><button class="b sun wide" data-a="mklink">Link maken</button></div>`)},
 
 history(){
   const all=Object.entries(S.sessions).filter(([,s])=>s.done).sort((a,b)=>b[1].start-a[1].start),names=[...new Set(all.map(([,s])=>s.game.name))].sort(),P=people().filter(x=>x.n).sort((a,b)=>a.name.localeCompare(b.name));
@@ -552,9 +580,13 @@ const A={
   reopen(){const id=V.id,s=S.sessions[id];s.done=false;s.fin=true;put('sessions',id,s);go('play',{id},true)},
   async delsess(){const id=V.id,s=S.sessions[id];if(!s||s.done||s.fin)return;if(await ask('Dit lopende spel weggooien? De rondes tot nu toe ben je dan kwijt.','Weggooien')&&S.sessions[id]&&!S.sessions[id].fin){drop('sessions',id);go('home')}},
   async delplayer(d){if(await ask(`${nm(d.id)} uit de lijst halen? Oude scores blijven bewaard. Typ je de naam later opnieuw, dan komen ze weer tevoorschijn.`,'Weghalen')){setAll(canon(d.id),p=>{p.off=true});go('players')}},
+  share:d=>go('share',{id:d.id}),toplay:()=>go('play',{id:V.id}),
+  async mklink(){const a='abcdefghjkmnpqrstuvwxyz23456789',n='goob '+[...crypto.getRandomValues(new Uint8Array(8))].map(x=>a[x%a.length]).join('');await login('ds_create',n)},
+  async sendlink(){const u=$('#slink').value;if(navigator.share)try{return await navigator.share({title:'Goob Game',text:'Volg ons spel mee in Goob Game',url:u})}catch(e){if(e.name==='AbortError')return}A.copylink()},
+  async copylink(){const i=$('#slink');let ok=true;try{await navigator.clipboard.writeText(i.value)}catch{i.select();ok=document.execCommand('copy')}$('#smsg').innerHTML=`<p class="info">${ok?'Link gekopieerd. Plak hem in een bericht.':'Houd de link ingedrukt om hem te kopiëren.'}</p>`},
   backup,newgroup:()=>login('ds_create'),
   async logout(){const n=Object.keys(dirty).length;if(!await ask(n?`Er ${n===1?'staat nog 1 wijziging':`staan nog ${n} wijzigingen`} enkel op dit toestel. Als je nu uitlogt, ben je die kwijt.`:'Uitloggen? De scores verdwijnen van dit toestel, maar blijven bewaard bij de groep.','Uitloggen'))return;
-    db?.stop?.();db=null;group=null;S={players:{},games:{},sessions:{}};B={};dirty={};for(const c of COLS)delete last[c];pick=[];sync='wait';try{localStorage.removeItem(GK)}catch{}keep();go('home')}
+    leave();go('home')}
 };
 const taken=n=>{CAN=null;const k=nameKey(n),id=Object.keys(S.players).find(p=>nameKey(S.players[p].name)===k);return id&&canon(id)};
 const F={
@@ -585,6 +617,7 @@ document.addEventListener('change',e=>{if(e.target.id==='bfile'&&e.target.files[
 
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({V,pick,G,W}));
+readInvite();
 const boot=d=>{if(window===top)hist('replaceState',{d:0},'');if(d?.V&&d.V.v!=='home'){V=d.V;ST.push(V);level();pick=d.pick||[];G=d.G;W=d.W||W}draw()};
 if(OWN){
   document.head.insertAdjacentHTML('beforeend','<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png"><meta name="theme-color" content="#b3122d">');
