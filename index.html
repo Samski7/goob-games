@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goob Game</title>
+<meta name="claude:search" content="Goob Game: scorebord-app voor drankspellen en kaartspellen, gemaakt voor de gsm. Houdt bij Chinees poepen per ronde bij hoeveel slagen iedereen zegt en haalt en rekent de punten uit. Je maakt er ook eigen spellen in, bekijkt de historiek en ziet per speler de statistieken. Witte speelkaarten op een lakrode achtergrond.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Rubik:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#b3122d;--deep:#7d0a1d;--ink:#22070d;--soft:#74545b;--card:#fff;--line:#ecdadd;--pink:#ffd3dc;--sun:#ffd21f;--good:#0b6b4a;--bad:#b3122d;--disp:"Dela Gothic One","Arial Black",sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+h1,h2,h3,p{margin:0}h1,h2{font-family:var(--disp);font-weight:400;line-height:1.1;text-wrap:balance}
+h1{font-size:32px}h2{font-size:21px}h3{font-size:16px;font-weight:700}
+#app{max-width:680px;margin:auto;padding:16px 16px calc(110px + env(safe-area-inset-bottom,0px));color:#fff;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.top{display:flex;align-items:center;gap:12px;min-height:44px}.top h1{flex:1;overflow-wrap:anywhere}
+.card{background:var(--card);color:var(--ink);border-radius:18px;padding:16px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.row{display:flex;align-items:center;gap:10px}.row>.g{flex:1;overflow-wrap:anywhere}.wrap{display:flex;flex-wrap:wrap;gap:8px}
+  .err,.info{border-radius:12px;padding:12px 14px;font-size:15px}.err{background:var(--bad);color:#fff;position:sticky;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:2;box-shadow:0 0 0 3px #fff}.info{background:#fff3bf}
+.pl.wrong{box-shadow:0 0 0 6px #ffe3e8;background:#ffe3e8;border-radius:6px}
+.soft{color:var(--soft);font-size:14px}.on-red{color:#ffe3e8}
+.b{background:var(--ink);color:#fff;border-radius:12px;padding:10px 18px;font-weight:700}
+.b.sun{background:var(--sun);color:var(--ink)}.b.lite{background:var(--pink);color:var(--ink)}.b.wide{width:100%;min-height:54px;font-size:18px}
+.b.line{background:none;box-shadow:inset 0 0 0 2px #ffffff99}.b.red{background:var(--bad)}
+.b:disabled{background:#e9dfe1;color:#74545b;cursor:default}
+.back{background:var(--deep);color:#fff;border-radius:12px;width:44px;font-size:22px;line-height:1;flex:none}
+.hero{padding:0;overflow:hidden;width:100%;text-align:left;border-radius:22px;background:var(--pink);color:var(--ink);display:block}
+.hero svg{display:block;width:100%;height:auto}.hero .cap{background:#fff;padding:14px 18px 18px;display:block}
+.hero b{font:400 28px/1.1 var(--disp);display:block;margin-bottom:4px}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}
+.game{background:#fff;color:var(--ink);border-radius:16px;padding:14px;min-height:150px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:14px;font-weight:700;overflow-wrap:anywhere}
+.game i{width:44px;height:58px;border-radius:7px;color:#fff;display:grid;place-items:center;font:400 24px/1 var(--disp);transform:rotate(-7deg)}
+.game small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
+.game.new{background:none;color:#fff;border:2px dashed #ffffff99}.game.new i{background:var(--sun);color:var(--ink)}
+.av{width:34px;height:34px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-weight:700;flex:none;font-size:15px}
+.pick{background:#f7ecee;border-radius:99px;padding:5px 16px 5px 5px;display:flex;align-items:center;gap:8px;font-weight:500}
+.pick.on{background:var(--ink);color:#fff}.pick.on .av{background:var(--sun)!important;color:var(--ink)}
+input[type=text],input[type=number],input[type=tel],input:not([type]),select{width:100%;min-height:48px;border:2px solid #cdb4b9;border-radius:12px;padding:8px 12px;background:#fff;color:var(--ink);font-size:16px}
+label{display:grid;gap:4px;font-weight:500;font-size:15px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.stand{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}
+.stand div{background:var(--deep);border-radius:14px;padding:10px;text-align:center;overflow:hidden}
+.stand div.first{background:var(--sun);color:var(--ink)}
+.stand span{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stand b{font:400 28px/1.2 var(--disp)}
+.pl{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.pl:first-of-type{border:0;padding-top:0}
+.tag{background:var(--pink);border-radius:99px;padding:2px 10px;font-size:13px;font-weight:500}
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chips button{width:46px;height:46px;border-radius:12px;background:#f7ecee;font-weight:700;font-size:18px}
+.chips button.said{box-shadow:inset 0 0 0 2px var(--ink)}
+.chips button.on{background:var(--ink);color:#fff}
+.filebtn{display:inline-flex;align-items:center;min-height:44px;position:relative;cursor:pointer}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.filebtn:focus-within{outline:3px solid var(--sun)}
+.who{background:none;width:100%;text-align:left;padding:8px 0;border-top:1px solid var(--line)}.game1{text-align:left;width:100%}
+#chart{position:relative}#chart svg{display:block;touch-action:pan-y}#chart text{font-size:13px;fill:var(--soft)}#chart .v{font-weight:700;font-size:15px;fill:var(--ink)}
+#tip{position:absolute;top:0;background:var(--ink);color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;pointer-events:none;max-width:60%}#tip div{display:flex;gap:14px;justify-content:space-between}#tip .h{font-weight:700;color:var(--sun)}#tip span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brand{display:flex;align-items:center;gap:12px}.brand svg{width:70px;height:57px;flex:none}.brand h1{flex:1}
+.gate{min-height:70vh;display:grid;align-content:center;gap:16px;justify-items:center;text-align:center}.gate>svg{width:184px;height:150px}.gate .card{width:100%;max-width:340px;text-align:left}.gate #pin{font-size:30px;font-weight:700;text-align:center;letter-spacing:.35em;padding-left:.35em}
+.hit{background:#dff3ea;color:#07452f;border-radius:10px;padding:4px 14px;font-weight:700;font-size:15px}
+.hit.on{background:var(--good);color:#fff}
+.step{display:flex;align-items:center;gap:10px}.step button{width:52px;height:46px;border-radius:12px;background:var(--pink);font-size:24px;font-weight:700;line-height:1}
+.step b{font:400 24px/1 var(--disp);min-width:46px;text-align:center}
+.up{color:var(--good);font-weight:700}.down{color:var(--bad);font-weight:700}
+.tap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tap button{min-height:72px;border-radius:14px;background:#f7ecee;font-weight:700;overflow-wrap:anywhere;padding:8px}.tap button.on{background:var(--ink);color:#fff}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;text-align:center;border-top:1px solid var(--line);white-space:nowrap;font-size:14px}
+thead th{border:0}td small{display:block;color:var(--soft);font-size:13px}
+td button{background:none;min-height:40px;text-decoration:underline;font-weight:700;padding:0 8px}
+.bar{display:grid;grid-template-columns:minmax(0,130px) 1fr;gap:8px;align-items:center;font-size:15px}
+.bar>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar div{display:flex;align-items:center;gap:8px}.bar i{height:24px;border-radius:6px;background:currentColor;min-width:4px}
+.podium{text-align:center;padding:24px 16px;background:var(--sun)}.podium h1{font-size:38px;overflow-wrap:anywhere}
+dialog{border:0;border-radius:20px;padding:22px;max-width:min(380px,calc(100vw - 32px));color:var(--ink)}dialog::backdrop{background:#22070dbb}
+dialog .wrap{margin-top:18px;justify-content:flex-end}
+nav{position:fixed;inset:auto 0 0;background:var(--ink);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:4px;z-index:5}
+nav[hidden]{display:none}
+nav button{flex:1;max-width:160px;background:none;color:#f3d9de;border-radius:12px;font-size:14px;font-weight:500;min-height:54px;display:grid;place-items:center;gap:2px;padding:4px}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+nav button.on{background:var(--sun);color:var(--ink);font-weight:700}
+.note{font-size:14px;color:#ffe3e8;text-align:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav" aria-label="Hoofdmenu"></nav>
+<dialog id="dlg" aria-labelledby="dlgT"><p id="dlgT"></p><div class="wrap"><button class="b lite" id="dlgNo">Annuleren</button><button class="b red" id="dlgYes"></button></div></dialog>
+<script>
+{
+/* ---------- basis ---------- */
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const sg=n=>n>0?'+'+n:String(n).replace('-','−'), num=n=>String(n).replace('-','−');
+const cls=n=>n>0?'up':n<0?'down':'';
+const pl=(n,a,b)=>n+' '+(n===1?a:b);
+const COLORS=['#0b4f8a','#8a2be2','#0b6b4a','#c2410c','#be185d','#334155','#7a4524','#0e7490','#4d5d0b','#6d28d9'];
+const day=t=>new Date(t).toLocaleDateString('nl-BE',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+
+/* ---------- eigen site: de groepsnaam is de toegang, zonder Claude-account ---------- */
+const CLOUD={url:'https://vkcjjuzgepxjqojdsxnr.supabase.co',key:'sb_publishable_nVDmsLNiLfNRpHGPE7iqog_HqwF4v2-'};
+const OWN=/(^localhost|^127\.0\.0\.1|\.github\.io)$/.test(location.hostname)&&!window.claude, GK='drankspellen-groep';
+let group=null;try{if(OWN)group=JSON.parse(localStorage.getItem(GK))}catch{}
+const canLogin=()=>OWN&&!!CLOUD.url;
+/* Toegang tot de app. Op de eigen site controleert de databank de code en geeft ze een sleutel terug, zonder welke
+   geen enkele functie iets doet. De code zelf staat dus niet in dit bestand. PIN is enkel voor de privéversie op claude.ai. */
+const PIN='', PK='goobgame-sleutel';
+let pass=null;try{pass=localStorage.getItem(PK)}catch{}
+const locked=()=>canLogin()?!pass:!!PIN&&pass!=='ok';
+const setPass=p=>{pass=p;try{p?localStorage.setItem(PK,p):localStorage.removeItem(PK)}catch{}};
+let checking=false;
+async function unlock(){
+  const i=$('#pin'),c=i?.value.trim(),bad=(t,k)=>{const b=$('#pinerr');if(b)b.innerHTML=err(t,k);if(i){i.value='';i.focus()}};
+  if(!i||checking)return;if(!/^\d{4}$/.test(c))return bad('Geef de vier cijfers in.','Code onvolledig.');
+  checking=true;
+  try{
+    if(canLogin())setPass((await rpc('ds_open',{p_code:c},null)).key);
+    else if(c===PIN)setPass('ok');else throw{error:'code'};
+    i.blur();draw();scrollTo(0,0);connect();
+  }catch(e){e.error==='wait'?bad('Wacht een kwartier en probeer dan opnieuw.','Te veel foute pogingen.'):e.error==='code'?bad('Probeer opnieuw.','Foute code.'):bad('De eerste keer heb je internet nodig. Controleer je verbinding en probeer opnieuw.','Geen verbinding.')}
+  finally{checking=false}
+}
+async function rpc(f,x={},g=group){
+  let r;try{r=await fetch(CLOUD.url+'/rest/v1/rpc/'+f,{method:'POST',headers:{'content-type':'application/json',apikey:CLOUD.key},body:JSON.stringify(g?{p_key:pass,p_group:g.name,...x}:x)})}catch{throw{code:'unavailable'}}
+  if(!r.ok)throw{code:'unavailable'};const j=await r.json();if(j.error==='key'&&pass){setPass(null);db?.stop?.();draw()}if(!j.ok)throw{code:j.error==='full'?'quota_exceeded':'revoked',error:j.error};return j;
+}
+/* zelfde vorm als de databank van Claude, maar stuurt enkel wijzigingen door (patch) */
+function groupDb(g){
+  const M={},at={},subs=[];let seq=0,t,off=false,run=null,ready=false;
+  /* pas doorgeven als alles minstens één keer is opgehaald, anders lijkt de rest verwijderd */
+  const emit=()=>ready&&!off&&subs.forEach(([c,f])=>f({metadata:{fromCache:false},docs:Object.keys(M).filter(k=>k.startsWith(c+'/')).map(k=>({id:k.slice(c.length+1),data:()=>M[k]}))}));
+  const take=(k,b,s)=>{if(s<(at[k]||0))return;at[k]=s;if(b)M[k]=b;else delete M[k]};
+  const pull=()=>run??=(async()=>{clearTimeout(t);try{const j=await rpc('ds_pull',{p_since:seq},g);if(off)return;for(const d of j.docs){take(d.k,d.body,d.seq);seq=Math.max(seq,d.seq)}ready=true;emit()}
+    catch(e){if(!off)setSync(e.error==='login'?'login':'bad');if(e.error==='login'||e.error==='key')off=true}
+    finally{run=null;if(!off)t=setTimeout(pull,document.hidden?30000:4000)}})();
+  return{collection:c=>({onSnapshot(f){subs.push([c,f]);pull()}}),async patch(k,ops){const j=await rpc('ds_patch',{p_k:k,p_ops:ops},g);take(k,j.body,j.seq);return j.body},stop(){off=true;clearTimeout(t)},pull,emit};
+}
+const loginCard=()=>!canLogin()?'':group?`<div class="card"><div class="row"><span class="g"><b>Groep ${esc(group.name)}</b><br><span class="soft">Laat anderen met deze groepsnaam inloggen, dan zien jullie dezelfde scores.</span></span><button class="b lite" data-a="logout">Uitloggen</button></div></div>`
+ :`<form class="card" data-f="login"><h2>Speel samen op elke gsm</h2><p class="soft">Geen account nodig, de groepsnaam is genoeg. Wie hem kent, kan alle scores zien en aanpassen. Kies dus een naam die niemand zomaar raadt.</p><label>Groepsnaam<input id="lg" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="bijvoorbeeld zatte zeven 42"></label><div id="lerr"></div><div class="two"><button class="b sun">Inloggen</button><button type="button" class="b lite" data-a="newgroup">Nieuwe groep</button></div></form>`;
+const LOGERR={login:'Deze groep bestaat niet. Kijk de naam na of maak een nieuwe groep.',exists:'Deze groepsnaam bestaat al. Kies een andere, of klik op Inloggen als het jullie groep is.',short:'Geef een groepsnaam van 6 tot 40 tekens.',full:'Er kunnen nu geen groepen meer bij.'};
+async function login(f){
+  const g={name:$('#lg').value.trim().replace(/\s+/g,' ').toLowerCase()},bad=e=>{const b=$('#lerr');if(b)b.innerHTML=LOGERR[e]?err(LOGERR[e]):err('Controleer je internet en probeer opnieuw.','Geen verbinding.')};
+  if(g.name.length<6)return bad('short');
+  try{await rpc(f,{},g)}catch(e){return bad(e.error)}
+  group=g;try{localStorage.setItem(GK,JSON.stringify(g))}catch{}
+  /* wat al op dit toestel stond, gaat mee naar de groep */
+  for(const c of COLS)for(const id in S[c]){dirty[c+'/'+id]=1;delete B[c+'/'+id]}keep();draw();connect();
+}
+
+/* ---------- opslag: lokaal eerst, daarna naar de gedeelde databank ---------- */
+const TYPES={bid:'Slagen voorspellen',points:'Punten invullen',tap:'Namen aantikken'};
+const KEY='drankspellen-v1', COLS=['players','games','sessions'];
+/* S = wat je ziet, B = laatst bevestigde versie (tekst). Het verschil tussen beide is wat nog weg moet. */
+let S={players:{},games:{},sessions:{}}, B={}, dirty={}, db=null, busy=false, flying='', retry=0, sync='wait', stale=false;
+const last={}, obj=x=>x&&typeof x==='object'&&!Array.isArray(x), same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function diff(a,b,p=[],o=[]){
+  for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
+    const x=a[k],y=b[k],q=[...p,k];
+    if(y===undefined){if(x!==undefined)o.push({p:q,d:1})}
+    else if(same(x,y))continue;
+    else if(obj(y)&&(x===undefined||obj(x))){if(!Object.keys(y).length&&!x)o.push({p:q,v:{},i:1});else diff(x||{},y,q,o)}
+    else if(k==='rounds'&&!p.length&&Array.isArray(y)&&(x===undefined||y.length>=x.length)){if(!x)o.push({p:q,v:[],i:1});y.forEach((r,i)=>{if(!same(x?.[i],r))o.push({p:[...q,String(i)],v:r})})}
+    else o.push({p:q,v:y});
+  }
+  return o;
+}
+function apply(doc,ops){
+  const d=clone(doc);
+  for(const {p,v,i,d:del} of ops){let t=d;for(const k of p.slice(0,-1)){if(t[k]==null){if(del){t=null;break}t[k]={}}t=t[k]}
+    if(!t)continue;const k=p.at(-1);if(del)delete t[k];else if(i&&t[k]!==undefined)continue;else if(Array.isArray(t))t[Math.min(+k,t.length)]=clone(v);else t[k]=clone(v)}
+  return d;
+}
+/* vult ontbrekende delen aan en zet spellen uit de eerste versie om */
+const isNum=x=>typeof x==='number'&&isFinite(x);
+function tidy(g){
+  for(const k of ['ok','okPer','bad','badPer','deck','max','target','each'])if(k in g&&!isNum(g[k]))g[k]=+g[k]||0;
+  if('type' in g&&!TYPES[g.type])g.type='points';g.name=String(g.name||'Spel').slice(0,40);g.unit=String(g.unit||'punten').slice(0,20);
+  if(!/^#[0-9a-f]{6}$/i.test(g.color))g.color='#b3122d';return g;
+}
+function tidyRound(r){
+  if(!obj(r))return{bids:{},tricks:{},pts:{},tap:{}};if('cards' in r&&!isNum(r.cards))r.cards=1;
+  for(const k of ['bids','tricks','pts'])if(k in r){if(!obj(r[k]))r[k]={};for(const p in r[k])if(!isNum(r[k][p])&&!(k==='pts'&&r[k][p]===''))delete r[k][p]}
+  if('tap' in r&&!obj(r.tap))r.tap={};return r;
+}
+function norm(c,o){
+  if(c==='players'){o.name=String(o.name||'Iemand').slice(0,40);if(!/^#[0-9a-f]{6}$/i.test(o.color))o.color='#74545b'}
+  if(c==='games')tidy(o);
+  if(c==='sessions'){
+    if(!obj(o.game))o.game={type:'points',high:true};tidy(o.game);if(!isNum(o.start))o.start=Date.now();
+    if(!Array.isArray(o.players)||!o.players.length)o.players=['x'];if(!Array.isArray(o.rounds))o.rounds=[];if(!obj(o.live))o.live={};
+    o.rounds.forEach((r,i)=>o.rounds[i]=tidyRound(r));for(const k in o.live)o.live[k]=tidyRound(o.live[k]);o.rounds??=[];o.names??={};o.live??={};if(o.cur){if(o.cur.idx==null&&!o.done)o.live['r'+o.rounds.length]??=o.cur;delete o.cur;delete o.stash}}return o}
+try{const r=JSON.parse(localStorage.getItem(KEY));if(r){S={...S,...r.S};dirty=r.dirty||{};for(const c of COLS)for(const id in S[c]){const k=c+'/'+id;B[k]=dirty[k]?r.B?.[k]:JSON.stringify(S[c][id]);norm(c,S[c][id])}}}catch{}
+const keep=()=>{try{const b={};for(const k in dirty)if(B[k])b[k]=B[k];localStorage.setItem(KEY,JSON.stringify({S,dirty,B:b}))}catch{}};
+const put=(c,id,o)=>{CAN=null;o.u=Math.max(Date.now(),(o.u||0)+1);S[c][id]=o;dirty[c+'/'+id]=1;keep();flush()};
+const drop=(c,id)=>{delete S[c][id];dirty[c+'/'+id]=1;keep();flush()};
+async function flush(){
+  if(!db||busy)return;busy=true;clearTimeout(retry);const D=db;
+  for(let k;k=Object.keys(dirty)[0];){
+    const [c,id]=k.split('/'),sent=S[c][id]&&clone(S[c][id]);flying=k;
+    try{
+      let got=sent;
+      if(D.patch)got=await D.patch(k,sent?diff(B[k]?JSON.parse(B[k]):{},sent):null);
+      else if(sent)await D.doc(k).set(sent);else await D.doc(k).delete();
+      if(D!==db)break;
+      const now=S[c][id],more=now&&sent?diff(sent,now):[],gone=!!sent&&!now;
+      if(got){B[k]=JSON.stringify(got);if(!gone)S[c][id]=norm(c,apply(got,more))}
+      else{delete B[k];delete S[c][id]}
+      if(!more.length&&!gone)delete dirty[k];
+      keep();setSync('ok');if(sent&&(!got||diff(sent,got).length))remote();
+    }catch(e){if(D===db){setSync(e?.error==='login'?'login':'bad');if(!['revoked','not_granted','invalid_argument'].includes(e?.code))retry=setTimeout(flush,10000)}break}
+  }
+  flying='';busy=false;if(D!==db)return flush();
+  /* verse stand, niet de vorige: daarin ontbreekt wat net verstuurd is */
+  if(db.emit)db.emit();else for(const c of COLS)ingest(c);
+}
+/* neemt over wat anderen deden en legt eigen, nog niet verstuurde wijzigingen er weer bovenop */
+function ingest(c){
+  const q=last[c];if(!q)return;CAN=null;let ch=false;const seen={},sure=!q.metadata.fromCache;
+  for(const d of q.docs){const k=c+'/'+d.id,l=S[c][d.id],r=d.data();seen[d.id]=1;if(k===flying)continue;
+    const t=JSON.stringify(r);if(t===B[k])continue;
+    if(!db?.patch&&l&&(r.u||0)<(l.u||0))continue;
+    if(dirty[k]){if(!sure)continue;if(l)S[c][d.id]=norm(c,apply(r,diff(B[k]?JSON.parse(B[k]):{},l)))}
+    else S[c][d.id]=norm(c,clone(r));
+    B[k]=t;ch=true}
+  if(sure){setSync('ok');for(const id in S[c]){const k=c+'/'+id;if(!seen[id]&&k!==flying&&!dirty[k]&&(db?.patch||Date.now()-(S[c][id].u||0)>15000)){delete S[c][id];delete B[k];ch=true}}}
+  if(ch){keep();remote()}
+}
+const setSync=s=>{if(sync!==s){sync=s;const n=$('#sync');if(n)n.textContent=syncText()}};
+const syncText=()=>OWN?(!group?'Scores staan op dit toestel.':sync==='ok'?'Alles is bewaard bij je groep.':sync==='login'?'Deze groep bestaat niet meer. Log uit en maak een nieuwe.':'Geen verbinding. Scores staan veilig op dit toestel en worden later doorgestuurd.'):sync==='ok'?'Alles is bewaard in je account.':sync==='wait'?'Verbinding met je account zoeken. Scores staan intussen veilig op dit toestel.':'Scores staan nu enkel op dit toestel.';
+async function connect(){
+  if(locked())return;
+  if(OWN)db=canLogin()&&group?groupDb(group):null;
+  else try{db=await window.claude?.use?.('db')}catch{}
+  if(!db)return setSync('bad');
+  const D=db;for(const c of COLS)D.collection(c).onSnapshot(q=>{if(D===db){last[c]=q;ingest(c)}},()=>setSync('bad'));
+  flush();
+}
+/* niet hertekenen terwijl iemand typt */
+const remote=()=>{if(/INPUT|SELECT/.test(document.activeElement?.tagName)||V.v==='edit'){stale=true;return}stale=false;draw()};
+document.addEventListener('focusout',()=>setTimeout(()=>{if(stale)remote()},350));
+addEventListener('online',()=>flush());
+document.addEventListener('visibilitychange',()=>{flush();awake();if(!document.hidden)db?.pull?.()});
+
+/* ---------- spellen en puntentelling ---------- */
+const CP={id:'cp',name:'Chinees poepen',type:'bid',unit:'punten',high:true,ok:5,okPer:1,bad:5,badPer:1,deal:'up',deck:56,max:0,target:0,color:'#b3122d'};
+const TYPEX={bid:'Iedereen zegt vooraf hoeveel slagen hij haalt.',points:'Je geeft elke ronde per speler een getal in.',tap:'Je tikt elke ronde aan wie won of verloor.'};
+const games=()=>[{...CP,...S.games.cp,id:'cp',type:'bid'},...Object.entries(S.games).filter(([k])=>k!=='cp').map(([id,g])=>({...g,id})).sort((a,b)=>a.name.localeCompare(b.name))];
+const bidScore=(g,b,t)=>b===t?g.ok+g.okPer*t:-(g.bad+g.badPer*Math.abs(b-t));
+const rs=(s,r,p)=>s.game.type==='bid'?bidScore(s.game,r.bids[p],r.tricks[p]):s.game.type==='points'?(+r.pts?.[p]||0):r.tap?.[p]?s.game.each:0;
+const total=(s,p)=>s.rounds.reduce((a,r)=>a+rs(s,r,p),0);
+const ranking=s=>s.players.map(p=>({p,n:total(s,p)})).sort((a,b)=>s.game.high?b.n-a.n:a.n-b.n);
+const winners=s=>{const r=ranking(s);return r.filter(x=>x.n===r[0].n).map(x=>x.p)};
+/* Scores hangen aan een vast spelersnummer, nooit aan een naam. Maakten twee gsm's los van elkaar dezelfde
+   naam aan, dan is dat één persoon: canon() geeft voor al die nummers hetzelfde, oudste nummer terug. */
+const clean=n=>String(n||'').normalize('NFC').trim().replace(/\s+/g,' '), nameKey=n=>clean(n).toLowerCase();
+let CAN=null;
+function canon(p){
+  if(!CAN){CAN={};const by={};for(const id of Object.keys(S.players).sort())(by[nameKey(S.players[id].name)]??=[]).push(id);for(const l of Object.values(by))for(const id of l)CAN[id]=l[0]}
+  return CAN[p]||p;
+}
+const idsOf=id=>Object.keys(S.players).filter(p=>canon(p)===id);
+const inGame=(s,id)=>s.players.some(p=>canon(p)===id);
+const setAll=(id,f)=>idsOf(id).forEach(p=>{const o=S.players[p];f(o);put('players',p,o)});
+function people(){
+  const P={};for(const id in S.players){const c=canon(id),x=P[c]??={id:c,name:S.players[c].name,on:false,n:0,w:0,t:0};if(!S.players[id].off)x.on=true}
+  for(const s of Object.values(S.sessions)){const w=s.done?winners(s).map(canon):[];for(const c of new Set(s.players.map(canon))){const x=P[c];if(!x)continue;x.t=Math.max(x.t,s.start);if(s.done){x.n++;if(w.includes(c))x.w++}}}
+  return Object.values(P).filter(x=>x.on);
+}
+const nm=(p,s)=>S.players[canon(p)]?.name||s?.names[p]||Object.values(S.sessions).find(x=>x.names[p])?.names[p]||'Iemand';
+const col=p=>S.players[canon(p)]?.color||'#74545b';
+const av=(p,s)=>`<span class="av" style="background:${esc(col(p))}" aria-hidden="true">${esc([...nm(p,s)][0]?.toUpperCase())}</span>`;
+const join=a=>a.length<2?a[0]||'':a.slice(0,-1).join(', ')+' en '+a.at(-1);
+/* er moet altijd 1 kaart overblijven als troef */
+const cap=(g,n)=>Math.floor(((g.deck||56)-1)/n);
+const maxCards=s=>Math.max(1,Math.min(s.game.max||99,cap(s.game,s.players.length)));
+const capWhy=(g,n)=>{const c=cap(g,n),d=g.deck||56;return `Met ${n} spelers kan je tot ${pl(c,'kaart','kaarten')} per persoon gaan: ${n} × ${c} = ${n*c}, plus 1 troef. Voor ${c+1} kaarten heb je er ${n*(c+1)+1} nodig en het boek telt er ${d}.`};
+function trickErr(s,c){
+  const P=s.players,t=sum(c.tricks),who=P.filter(p=>c.tricks[p]>0);
+  if(t>c.cards)return c.cards===1?`Er is maar 1 slag deze ronde, dus maar 1 iemand kan hem halen. Nu staat hij bij ${join(who.map(p=>nm(p,s)))}.`:`Samen staan er ${t} slagen, maar er zijn er deze ronde maar ${c.cards}. Er moeten er ${t-c.cards} af.`;
+  if(t<c.cards&&P.every(p=>c.tricks[p]!=null))return c.cards===1?'Iedereen staat op 0, maar iemand moet de slag gehaald hebben.':`Samen staan er maar ${pl(t,'slag','slagen')}, terwijl er ${c.cards} gespeeld zijn. Er ${c.cards-t===1?'ontbreekt er':'ontbreken er'} nog ${c.cards-t}.`;
+  return '';
+}
+const err=(t,k='Dit klopt niet.')=>`<p class="err" role="alert"><b>${k}</b> ${esc(t)}</p>`;
+function nextCards(s){
+  const R=s.rounds,l=R.at(-1)?.cards,p=R.at(-2)?.cards,m=maxCards(s);
+  if(!l)return 1;if(s.game.deal==='one')return 1;
+  if(s.game.deal==='updown'&&(l>=m||(p&&p>l)))return Math.max(1,l-1);
+  return Math.min(m,l+1);
+}
+const fresh=s=>s.game.type==='bid'?{phase:'bid',cards:nextCards(s),bids:{},tricks:{}}:s.game.type==='points'?{pts:{}}:{tap:{}};
+/* elke ronde heeft een eigen vak, zodat een late tik van een andere gsm nooit in de volgende ronde belandt */
+/* fase en kaarten komen als standaardwaarde mee zonder verstuurd te worden: anders zet een trage gsm de fase terug */
+function curOf(s){
+  if(V.edit)return V.edit;
+  const e=s.live['r'+s.rounds.length]??={},std=fresh(s);
+  for(const k in std)if(obj(std[k])){e[k]??={};delete std[k]}
+  return Object.setPrototypeOf(e,std);
+}
+const open=()=>Object.entries(S.sessions).filter(([,s])=>!s.done).sort((a,b)=>b[1].start-a[1].start);
+
+/* ---------- schermen ---------- */
+let V={v:'home'}, pick=[], G=null, W={who:'',game:''};
+/* ST = de open schermen. level() brengt de browsergeschiedenis op dezelfde diepte, één stap tegelijk,
+   zodat de terugknop van de gsm altijd precies één scherm teruggaat, ook na snel klikken */
+let ST=[V], at=0, wait=0;
+const hist=(f,...a)=>{try{history[f](...a)}catch{}};
+function level(){
+  if(wait||window!==top)return; /* ingebed deelt de app de geschiedenis met de pagina errond: afblijven */
+  const d=ST.length-1;
+  if(at>d){wait=setTimeout(()=>{wait=0;at=d},1500);hist('go',d-at)}
+  else while(at<d)hist('pushState',{d:++at},'');
+}
+function go(v,x={},swap=false){
+  const n={v,...x},i=ST.findIndex(s=>s.v===v&&(s.id||'')===(n.id||'')),d=ST.length-1;
+  if(i>=0){ST.length=i+1;ST[i]=n}else if(swap||(TAB[v]&&d>0&&TAB[V.v]))ST[d]=n;else ST.push(n);
+  V=n;level();draw();scrollTo(0,0);
+}
+addEventListener('popstate',e=>{
+  if(window!==top)return;
+  at=e.state?.d||0;if(wait){clearTimeout(wait);wait=0;return level()}
+  if(at>=ST.length-1)return level();
+  if($('#dlg').open)$('#dlg').close();ST.length=at+1;V=ST[at];V.edit=null;draw();scrollTo(0,0)});
+const ICON={home:'<rect x="3" y="5" width="11" height="15" rx="2"/><path d="M14 4l6 2-4 14"/>',history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',players:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-9 16-9 16 0"/>'};
+const TAB={home:'Spelen',history:'Historiek',players:'Spelers'};
+/* scherm aan houden zolang er een spel openstaat */
+let lock=null,asking=false;
+async function awake(){
+  const on=V.v==='play'&&S.sessions[V.id]&&!S.sessions[V.id].done&&!document.hidden;
+  if(!on){lock?.release().catch(()=>{});lock=null;return}
+  if(lock||asking||!navigator.wakeLock)return;asking=true;
+  try{const l=await navigator.wakeLock.request('screen');lock=l;l.onrelease=()=>{if(lock===l)lock=null}}catch{}
+  asking=false;if(lock&&V.v!=='play')awake();
+}
+function draw(){
+  CAN=null;const L=locked();$('#nav').hidden=L;
+  if(L){if($('#dlg').open)$('#dlg').close();if(!$('#pin'))app.innerHTML=gate();return}
+  const y=scrollY,f=document.activeElement,key=f?.id||JSON.stringify(f?.dataset||{});
+  app.innerHTML=(VIEW[V.v]||VIEW.home)();
+  const t=TAB[V.v]?V.v:V.v==='done'?'history':V.v==='player'?'players':'home';
+  $('#nav').innerHTML=Object.entries(TAB).map(([k,n])=>`<button data-a="tab" data-k="${k}" class="${k===t?'on':''}" ${k===t?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${n}</button>`).join('');
+  if(key&&key!=='{}')[...document.querySelectorAll('[data-a],[id]')].find(e=>e.id===key||(!e.id&&JSON.stringify(e.dataset)===key))?.focus({preventScroll:true});
+  scrollTo(0,y);chart();awake();
+}
+const top_=(t,b,x='')=>`<div class="top">${b?`<button class="back" data-a="${b}" aria-label="Terug">‹</button>`:''}<h1>${esc(t)}</h1>${x}</div>`;
+
+const playCard=(x,y,r,n,c,inner='')=>`<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-57" y="-85" width="120" height="176" rx="13" fill="#7d0a1d" opacity=".25"/><rect x="-62" y="-90" width="124" height="180" rx="13" fill="#fff"/><g fill="${c}" font-family="Dela Gothic One,Arial Black" font-size="24"><text x="-51" y="-62">${n}</text><text x="-51" y="-62" transform="rotate(180)">${n}</text></g>${inner}</g>`;
+const heart=c=>`<path d="M0 34C-58-8-26-44 0-16 26-44 58-8 0 34Z" fill="${c}"/>`;
+const poop=`<g><path d="M-44 44c-16-2-16-27 3-29-9-17 7-27 17-25-5-15 10-21 18-26 7-4 7-11 4-17 20 4 25 21 16 31 15 1 21 17 12 27 20-1 25 12 17 20 16 3 14 19-1 19Z" fill="#7a4524"/><path d="M-41 15c22 9 55 8 69-3M-24-10c16 7 31 6 43-2" fill="none" stroke="#56301a" stroke-width="5" stroke-linecap="round"/><path d="M-33 24c-8 2-9 8-7 12" fill="none" stroke="#b27a4f" stroke-width="5" stroke-linecap="round"/><circle cx="-13" cy="18" r="9" fill="#fff"/><circle cx="15" cy="18" r="9" fill="#fff"/><circle cx="-11" cy="20" r="4.5" fill="#22070d"/><circle cx="13" cy="20" r="4.5" fill="#22070d"/><path d="M-12 32q13 11 26 0Z" fill="#fff"/></g>`;
+const art=`<svg viewBox="0 0 400 235" aria-hidden="true"><rect width="400" height="235" fill="#ffd3dc"/><circle cx="200" cy="215" r="172" fill="#ffb3c2"/>${playCard(88,158,-24,'3','#22070d','<g transform="rotate(180)">'+heart('#22070d')+'</g><path d="M-6 20h12l7 28h-26z" fill="#22070d"/>')}${playCard(312,158,24,'2','#b3122d',heart('#b3122d'))}${playCard(200,128,0,'1','#7a4524',poop)}</svg>`;
+
+const logo='<svg viewBox="0 0 184 150" role="img" aria-label="GG">'+[[51,79,-8,'#fff','#b3122d'],[133,79,8,'#fff','#22070d']].map(([x,y,a,f,c])=>`<g transform="translate(${x} ${y}) rotate(${a})"><rect x="-38" y="-57" width="82" height="122" rx="13" fill="#22070d" opacity=".3"/><rect x="-41" y="-61" width="82" height="122" rx="13" fill="${f}" stroke="#b3122d" stroke-width="4"/><text y="22" text-anchor="middle" font-family="Dela Gothic One,Arial Black,sans-serif" font-size="62" fill="${c}">G</text></g>`).join('')+'</svg>';
+const gate=()=>`<div class="gate">${logo}<h1>Goob Game</h1><form class="card" data-f="unlock"><label>Code<input id="pin" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="pinerr"></label><div id="pinerr"></div><button class="b sun wide">Binnen</button></form></div>`;
+
+const VIEW={
+home(){
+  const o=open(),[cp,...g]=games();
+  return `<div class="brand">${logo}<h1>Goob Game</h1><claude-share></claude-share></div><h2>Wat spelen we?</h2>
+  ${o.map(([id,s])=>`<div class="card"><div class="row"><div class="g"><h3>${esc(s.game.name)} loopt nog</h3><p class="soft">Ronde ${s.rounds.length+1} met ${esc(join(s.players.map(p=>nm(p,s))))}</p></div><button class="b sun" data-a="play" data-id="${esc(id)}">Verder</button></div></div>`).join('')}
+  <button class="hero" data-a="start" data-id="cp">${art}<span class="cap"><b>${esc(cp.name)}</b>Zeg je slagen, haal je slagen. De punten tellen zichzelf.</span></button>
+  <div class="games">${g.map(x=>`<button class="game" data-a="start" data-id="${esc(x.id)}"><i style="background:${esc(x.color)}">${esc([...x.name][0]?.toUpperCase())}</i><span>${esc(x.name)}<small>${TYPES[x.type]||''}</small></span></button>`).join('')}
+  <button class="game new" data-a="newgame"><i>+</i><span>Nieuw spel maken</span></button></div>
+  ${loginCard()}<p class="note" id="sync">${syncText()}</p>`},
+
+start(){
+  const g=games().find(x=>x.id===V.id);if(!g)return VIEW.home();
+  const all=people().sort((a,b)=>b.t-a.t||a.name.localeCompare(b.name)),on=new Set(all.map(x=>x.id));
+  pick=[...new Set(pick.map(canon))].filter(p=>on.has(p));
+  const n=pick.length,full=g.type==='bid'&&n>1&&cap(g,n)<1,few=n<2||full;
+  return top_(g.name,'home')+`<div class="card"><h2>Wie doet mee?</h2><p class="soft">${all.length?'Tik de namen aan in de volgorde waarin jullie zitten. De eerste begint. Wie laatst meespeelde, staat vooraan.':'Typ de naam van elke speler. De volgende keer staan ze klaar om aan te tikken.'}</p>
+  ${all.length?`<div class="wrap">${all.map(({id,name})=>{const i=pick.indexOf(id);return `<button class="pick ${i>=0?'on':''}" data-a="pick" data-id="${esc(id)}" aria-pressed="${i>=0}">${i>=0?`<span class="av">${i+1}</span>`:av(id)}${esc(name)}</button>`}).join('')}</div><h3>Nog iemand?</h3>`:''}
+  <form class="row" data-f="addplayer"><input id="pname" class="g" maxlength="20" placeholder="Naam van een speler" aria-label="Naam van een speler" autocomplete="off"><button class="b lite">Toevoegen</button></form><p class="soft down" id="perr" role="alert"></p>${g.type==='bid'&&n>1?full?err(`Een boek van ${g.deck} kaarten is te klein voor ${n} spelers en een troef.`):`<p class="info">${capWhy(g,n)}</p>`:''}</div>
+  <button class="b sun wide" data-a="begin" ${few?'disabled':''}>${pick.length<2?'Kies minstens 2 spelers':`Start met ${pick.length} spelers`}</button>
+  <div class="card"><h2>Spelregels</h2>${rules(g)}<div class="wrap"><button class="b lite" data-a="editgame" data-id="${esc(g.id)}">Regels aanpassen</button></div></div>`},
+
+edit(){
+  const g=G,n=(k,l,min=0)=>`<label>${l}<input id="g_${k}" type="number" inputmode="numeric" min="${min}" max="999" data-k="${k}" value="${g[k]??0}"></label>`;
+  const sel=(k,l,o)=>`<label>${l}<select id="g_${k}" data-k="${k}">${Object.entries(o).map(([v,t])=>`<option value="${v}" ${String(g[k])===v?'selected':''}>${t}</option>`).join('')}</select></label>`;
+  return top_(V.id?'Regels aanpassen':'Nieuw spel','editback')+`<form class="card" data-f="savegame">
+  <label>Naam van het spel<input id="g_name" data-k="name" maxlength="30" value="${esc(g.name)}" placeholder="Bijvoorbeeld pesten of bierpong" autocomplete="off"></label>
+  ${V.id==='cp'?'':sel('type','Hoe tel je de score?',TYPES)+`<p class="soft">${TYPEX[g.type]}</p>`}
+  ${g.type==='bid'?`<h3>Juist voorspeld</h3><div class="two">${n('ok','Vaste punten erbij')}${n('okPer','Extra per slag')}</div><h3>Fout voorspeld</h3><div class="two">${n('bad','Vaste punten eraf')}${n('badPer','Extra eraf per slag ernaast')}</div>
+    ${sel('deal','Kaarten per ronde',{up:'Elke ronde eentje meer',updown:'Omhoog en dan terug naar 1',one:'Altijd 1 kaart'})}<div class="two">${n('deck','Kaarten in het boek',3)}${n('max','Hoogste ronde (0 = zo hoog als kan)')}</div><p class="soft">Er blijft altijd 1 kaart over als troef.</p>`
+  :`${g.type==='tap'?n('each','Hoeveel krijgt wie je aantikt?',1):''}<label>Wat tel je?<input id="g_unit" data-k="unit" maxlength="14" value="${esc(g.unit)}" placeholder="punten, slokken, levens" autocomplete="off"></label>${sel('high','Wie wint?',{true:'Wie het meeste heeft',false:'Wie het minste heeft'})}`}
+  ${n('target','Stoppen bij deze score (0 = geen einde)')}
+  <p class="soft down" id="gerr" role="alert"></p><button class="b sun wide">Bewaren</button>
+  ${V.id&&V.id!=='cp'?'<button type="button" class="b lite" data-a="delgame">Spel verwijderen</button>':''}</form>
+  <p class="note">Nieuwe regels gelden vanaf het volgende spel. Oude scores veranderen niet.</p>`},
+
+play(){
+  const s=S.sessions[V.id];if(!s)return VIEW.home();if(s.done)return VIEW.done();
+  const c=curOf(s),g=s.game,ed=c.idx!=null,no=(ed?c.idx:s.rounds.length)+1,rk=ranking(s),hit=g.target&&rk.some(x=>x.n>=g.target);
+  return top_(g.name,'home',`<button class="b line" data-a="finish" ${s.rounds.length?'':'disabled hidden'}>Afronden</button>`)+
+  `<div class="stand">${rk.map(x=>`<div class="${s.rounds.length&&x.n===rk[0].n?'first':''}"><span>${esc(nm(x.p,s))}</span><b>${num(x.n)}</b></div>`).join('')}</div>
+  ${hit&&!ed?`<div class="card"><div class="row"><p class="g"><b>${g.target} ${esc(g.unit)} bereikt.</b> Het spel is uit.</p><button class="b sun" data-a="finish">Afronden</button></div></div>`:''}
+  <section class="card"><div class="row"><h2 class="g">${ed?'Ronde '+no+' verbeteren':'Ronde '+no}</h2>${ed?'<button class="b lite" data-a="canceledit">Annuleren</button>':''}</div>${ROUND[g.type](s,c,no)}</section>`+graph(s)+sheet(s,true)+(s.fin?'':'<div class="wrap"><button class="b line" data-a="delsess">Spel weggooien</button></div>')},
+
+done(){
+  const s=S.sessions[V.id];if(!s)return VIEW.history();
+  const rk=ranking(s),w=winners(s);
+  return top_(s.game.name,'tabhist')+`<div class="card podium"><h1>${esc(join(w.map(p=>nm(p,s))))} ${w.length>1?'winnen':'wint'}!</h1><p>${num(rk[0].n)} ${esc(s.game.unit)} na ${pl(s.rounds.length,'ronde','rondes')}, ${day(s.start)}</p></div>
+  <div class="card">${rk.map(x=>`<div class="row"><b style="width:1.6em">${rk.findIndex(y=>y.n===x.n)+1}.</b>${av(x.p,s)}<span class="g">${esc(nm(x.p,s))}</span><b class="${cls(x.n)}">${num(x.n)}</b></div>`).join('')}</div>
+  <button class="b sun wide" data-a="again">Nog eens met dezelfde spelers</button>${graph(s)}${sheet(s)}
+  <div class="wrap"><button class="b line" data-a="reopen">Heropenen om te verbeteren</button></div>`},
+
+history(){
+  const all=Object.entries(S.sessions).filter(([,s])=>s.done).sort((a,b)=>b[1].start-a[1].start),names=[...new Set(all.map(([,s])=>s.game.name))].sort(),P=people().filter(x=>x.n).sort((a,b)=>a.name.localeCompare(b.name));
+  if(!P.some(x=>x.id===W.who))W.who='';if(!names.includes(W.game))W.game='';
+  const l=all.filter(([,s])=>(!W.who||inGame(s,W.who))&&(!W.game||s.game.name===W.game)),opt=(v,t,c)=>`<option value="${esc(v)}" ${v===c?'selected':''}>${esc(t)}</option>`;
+  return top_('Historiek')+(!all.length?`<div class="card"><h2>Nog geen afgeronde spellen</h2><p>Rond een spel af en je vindt het hier terug, met elke ronde erbij.</p><button class="b sun" data-a="tab" data-k="home">Spel kiezen</button></div>`
+  :`<div class="two"><label>Speler<select id="w_who" data-w="who">${opt('','Iedereen',W.who)}${P.map(x=>opt(x.id,x.name,W.who)).join('')}</select></label><label>Spel<select id="w_game" data-w="game">${opt('','Alle spellen',W.game)}${names.map(n=>opt(n,n,W.game)).join('')}</select></label></div>`
+  +(l.length?gameList(l.slice(0,V.n||60)):'<div class="card"><p>Geen spellen met deze keuze.</p></div>')+(l.length>(V.n||60)?'<button class="b line" data-a="more">Oudere spellen tonen</button>':''))+backupCard()},
+
+players(){
+  const l=people().sort((a,b)=>b.w-a.w||a.name.localeCompare(b.name));
+  return top_('Spelers')+`<div class="card"><form class="row" data-f="addplayer"><input id="pname" class="g" maxlength="20" placeholder="Naam van een speler" aria-label="Naam van een speler" autocomplete="off"><button class="b lite">Toevoegen</button></form><p class="soft" id="perr" role="alert"></p>
+  ${l.map(x=>`<button class="row who" data-a="player" data-id="${esc(x.id)}">${av(x.id)}<span class="g"><b>${esc(x.name)}</b><br><span class="soft">${x.n?`${x.w} gewonnen van ${pl(x.n,'spel','spellen')}`:'Nog niet gespeeld'}</span></span><span aria-hidden="true">›</span></button>`).join('')||'<p>Voeg iedereen toe die geregeld meespeelt. Daarna tik je ze gewoon aan.</p>'}</div>`},
+
+player(){
+  const id=canon(V.id),x=people().find(p=>p.id===id);if(!x)return VIEW.players();
+  const L=Object.entries(S.sessions).filter(([,s])=>s.done&&s.rounds.length&&inGame(s,id)).sort((a,b)=>b[1].start-a[1].start),a=stats(L.map(e=>e[1]))[id],line=(t,v,c='')=>`<div class="row"><span class="g">${t}</span><b class="${c}">${v}</b></div>`;
+  const lost=a&&topKey(a.lost),beat=a&&topKey(a.beat);
+  return top_(x.name,'toplayers')+(a?`<div class="stand"><div><span>Gespeeld</span><b>${a.n}</b></div><div class="first"><span>Gewonnen</span><b>${a.w}</b></div><div><span>Winst</span><b>${Math.round(a.w/a.n*100)}%</b></div></div>
+  <div class="card"><h2>Gewonnen per spel</h2>${Object.entries(a.g).sort((p,q)=>q[1].n-p[1].n).map(([n,g])=>`<div class="bar"><span>${esc(n)}</span><div><i style="width:${g.w/g.n*60}%"></i><b>${g.w} van ${g.n}</b></div></div>`).join('')}</div>
+  ${a.bids?`<div class="card"><h2>Slagen voorspellen</h2>${line('Juist voorspeld',`${Math.round(a.hit/a.bids*100)}% van ${pl(a.bids,'ronde','rondes')}`)}${line('Slagen te veel gezegd',a.over)}${line('Slagen te weinig gezegd',a.under)}${line('Beste eindscore',num(a.best.n),cls(a.best.n))}${a.worst.n<0?line(`Slechtste ronde: ${a.worst.b} gezegd, ${a.worst.t} gehaald`,sg(a.worst.n),'down'):''}</div>`:''}
+  ${lost||beat?`<div class="card"><h2>Tegen de anderen</h2>${beat?line('Eindigt het vaakst voor '+esc(nm(beat[0])),beat[1]+'×'):''}${lost?line('Eindigt het vaakst achter '+esc(nm(lost[0])),lost[1]+'×'):''}</div>`:''}
+  <h2>Laatste spellen</h2>${gameList(L.slice(0,10))}`:'<div class="card"><p>Na het eerste afgeronde spel zie je hier de statistieken.</p></div>')
+  +`<div class="card"><h2>Naam</h2><form class="row" data-f="rename"><input id="rname" class="g" maxlength="20" value="${esc(x.name)}" aria-label="Naam" autocomplete="off"><button class="b">Bewaar</button></form><p class="soft">De nieuwe naam verschijnt ook bij alle oude spellen. Staat iemand dubbel in de lijst? Geef beide dezelfde naam, dan worden de scores samengevoegd.</p><div id="rerr"></div><button class="b lite" data-a="delplayer" data-id="${esc(id)}">Uit de lijst halen</button></div>`}
+};
+function rules(g){
+  const u=esc(g.unit),end=g.target?`<p>Het spel stopt bij ${g.target} ${u}.</p>`:'';
+  if(g.type==='bid')return `<p>${g.deal==='one'?'Elke ronde krijgt iedereen 1 kaart.':'In ronde 1 krijgt iedereen 1 kaart, zonder te kijken. Daarna elke ronde een kaart meer'+(g.deal==='updown'?', en op het einde terug naar 1.':'.')} Zeg vooraf hoeveel slagen je haalt.</p>
+  <div class="row"><span class="g">0 gezegd, 0 gehaald</span><b class="up">${sg(bidScore(g,0,0))}</b></div><div class="row"><span class="g">1 gezegd, 1 gehaald</span><b class="up">${sg(bidScore(g,1,1))}</b></div><div class="row"><span class="g">2 gezegd, 2 gehaald</span><b class="up">${sg(bidScore(g,2,2))}</b></div><div class="row"><span class="g">1 slag ernaast</span><b class="down">${sg(bidScore(g,1,0))}</b></div><div class="row"><span class="g">2 slagen ernaast</span><b class="down">${sg(bidScore(g,2,0))}</b></div>${end}`;
+  return `<p>${g.type==='tap'?`Tik elke ronde aan wie ${g.each} ${u} krijgt.`:`Vul elke ronde ${u} in per speler.`} Wie het ${g.high?'meeste':'minste'} heeft, wint.</p>${end}`;
+}
+const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+function chips(a,p,max,v,said){
+  if(max<=7)return `<div class="chips">${Array.from({length:max+1},(_,i)=>`<button data-a="${a}" data-p="${esc(p)}" data-n="${i}" class="${v===i?'on':''} ${said===i?'said':''}" aria-pressed="${v===i}">${i}</button>`).join('')}</div>`;
+  const start=said??0;return `<div class="step"><button data-a="${a}" data-p="${esc(p)}" data-n="${Math.max(0,(v??start+1)-1)}" aria-label="Minder">−</button><b>${v??'?'}</b><button data-a="${a}" data-p="${esc(p)}" data-n="${Math.min(max,(v??start-1)+1)}" aria-label="Meer">+</button></div>`;
+}
+const ROUND={
+bid(s,c,no){
+  const P=s.players,first=P[(no-1)%P.length],deal=P[(no-2+P.length)%P.length],lim=Math.max(1,cap(s.game,P.length)),last=c.idx==null&&s.rounds.at(-1)?.cards;
+  if(c.phase==='bid'){
+    const ok=P.every(p=>c.bids[p]!=null),b=sum(c.bids),d=b-c.cards;
+    return `<p class="info"><b>${esc(nm(deal,s))}</b> deelt, <b>${esc(nm(first,s))}</b> zegt als eerste.</p><div class="row"><span class="g">Kaarten per speler${c.cards===1?'<br><span class="soft">Niet naar je kaart kijken</span>':''}</span><div class="step"><button data-a="cards" data-d="-1" aria-label="Kaart minder" ${c.cards<2?'disabled':''}>−</button><b>${c.cards}</b><button data-a="cards" data-d="1" aria-label="Kaart meer" ${c.cards>=lim?'disabled':''}>+</button></div></div>
+    ${c.cards>=lim?`<p class="info">${capWhy(s.game,P.length)}</p>`:''}${s.game.deal==='up'&&last&&last>=maxCards(s)?`<p class="info"><b>De hoogste ronde is gespeeld.</b> Rond het spel af of speel nog een ronde met ${pl(c.cards,'kaart','kaarten')}.</p>`:''}
+    <h3>Hoeveel slagen zeg je?</h3>
+    ${P.map(p=>`<div class="pl"><div class="row">${av(p,s)}<b class="g">${esc(nm(p,s))}</b>${p===first?'<span class="tag">begint</span>':p===deal?'<span class="tag">deelt</span>':''}</div>${chips('bid',p,c.cards,c.bids[p])}</div>`).join('')}
+    ${ok?`<p class="soft">Samen ${b} gezegd voor ${pl(c.cards,'slag','slagen')}${d>0?`: ${d} te veel, er gaat zeker iemand af.`:d<0?`: ${-d} te weinig, er gaat zeker iemand af.`:': het kan voor iedereen kloppen.'}</p>`:''}
+    <button class="b sun wide" data-a="tricks" ${ok?'':'disabled'}>${ok?'Iedereen heeft gezegd, spelen maar':'Nog niet iedereen heeft gezegd'}</button>`;
+  }
+  const t=sum(c.tricks),all=P.every(p=>c.tricks[p]!=null),left=c.cards-t,ok=all&&!left,bad=trickErr(s,c);
+  return `<h3>Hoeveel slagen heeft iedereen gehaald?</h3>
+  ${P.map(p=>{const b=c.bids[p],v=c.tricks[p],n=v==null?null:bidScore(s.game,b,v);return `<div class="pl ${left<0&&v>0?'wrong':''}"><div class="row">${av(p,s)}<span class="g"><b>${esc(nm(p,s))}</b><br><span class="soft">zei ${b}</span></span>${n==null?'':`<b class="${cls(n)}" style="font-size:20px">${sg(n)}</b>`}<button class="hit ${v===b?'on':''}" data-a="trick" data-p="${esc(p)}" data-n="${b}">Gehaald</button></div>${chips('trick',p,c.cards,v,b)}</div>`}).join('')}
+  ${bad?err(bad):''}<button class="b sun wide" data-a="save" ${ok?'':'disabled'}>${ok?'Ronde opslaan':left>0?`Nog ${pl(left,'slag','slagen')} te verdelen`:left<0?`${pl(-left,'slag','slagen')} te veel ingevuld`:'Vul iedereen in, ook wie 0 haalde'}</button>
+  <button class="b lite" data-a="tobid">Terug naar wat iedereen zei</button>`},
+points(s,c){return `${s.players.map(p=>`<div class="row">${av(p,s)}<label class="g" for="pt_${esc(p)}">${esc(nm(p,s))}</label><button class="b lite" data-a="neg" data-p="${esc(p)}" aria-label="Plus of min voor ${esc(nm(p,s))}">±</button><input style="width:96px" id="pt_${esc(p)}" data-pt="${esc(p)}" type="number" inputmode="numeric" placeholder="0" value="${esc(c.pts[p]??'')}"></div>`).join('')}<div id="rerr"></div><button class="b sun wide" data-a="save">Ronde opslaan</button>`},
+tap(s,c){const n=Object.values(c.tap).filter(Boolean).length;return `<p>Wie krijgt ${s.game.each} ${esc(s.game.unit)}?</p><div class="tap">${s.players.map(p=>`<button data-a="tapp" data-p="${esc(p)}" class="${c.tap[p]?'on':''}" aria-pressed="${!!c.tap[p]}">${esc(nm(p,s))}</button>`).join('')}</div><button class="b sun wide" data-a="save" ${n?'':'disabled'}>${n?'Ronde opslaan':'Tik minstens één naam aan'}</button>`}
+};
+const graph=s=>s.rounds.length<2?'':`<section class="card"><h2>Stand per ronde</h2><p class="soft">Tik op een naam om die lijn op te lichten. Raak de grafiek aan voor de stand in die ronde.</p><div class="wrap">${s.players.map(p=>`<button class="pick ${hlOf(s)===p?'on':''}" data-a="hl" data-p="${esc(p)}" aria-pressed="${hlOf(s)===p}">${av(p,s)}${esc(nm(p,s))}</button>`).join('')}</div><div id="chart"></div></section>`;
+const hlOf=s=>s.players.includes(V.hl)?V.hl:ranking(s)[0].p;
+function chart(){
+  const el=$('#chart'),s=S.sessions[V.id];if(!el||!s)return;
+  const W=el.clientWidth,H=220,n=s.rounds.length,hl=hlOf(s),C={};
+  for(const p of s.players){let t=0;C[p]=[0,...s.rounds.map(r=>t+=rs(s,r,p))]}
+  const all=Object.values(C).flat(),lo=Math.min(...all),hi=Math.max(...all),raw=(hi-lo||1)/4,m=10**Math.floor(Math.log10(raw)),step=Math.max(1,[1,2,5,10].map(k=>k*m).find(k=>k>=raw)),
+    a=Math.floor(lo/step)*step,b=Math.max(a+step,Math.ceil(hi/step)*step),L=38,R=44,T=12,B=26,x=i=>L+i/n*(W-L-R),y=v=>T+(b-v)/(b-a)*(H-T-B);
+  let g='';for(let v=a;v<=b+1e-9;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${v===0?'#74545b':'#ecdadd'}"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${num(v)}</text>`;
+  const ev=Math.ceil(n/Math.max(2,Math.floor((W-L-R)/34)));for(let i=ev;i<=n;i+=ev)g+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle">${i}</text>`;
+  const line=p=>`<polyline points="${C[p].map((v,i)=>x(i)+','+y(v)).join(' ')}" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="${p===hl?'#b3122d':'#a58d93'}" stroke-width="${p===hl?3.5:2}"/>`;
+  el.innerHTML=`<svg width="${W}" height="${H}" role="img" aria-label="Stand per ronde, ${esc(nm(hl,s))} opgelicht. Alle cijfers staan in het scoreblad.">${g}${s.players.filter(p=>p!==hl).map(line).join('')}${line(hl)}<circle cx="${x(n)}" cy="${y(C[hl][n])}" r="5" fill="#b3122d" stroke="#fff" stroke-width="2"/><text class="v" x="${x(n)+9}" y="${y(C[hl][n])+5}">${num(C[hl][n])}</text><line id="cross" y1="${T}" y2="${H-B}" stroke="#22070d" hidden/></svg><div id="tip" hidden></div>`;
+  const svg=el.firstChild,cr=$('#cross'),tip=$('#tip'),show=e=>{const i=Math.max(1,Math.min(n,Math.round((e.clientX-svg.getBoundingClientRect().left-L)/(W-L-R)*n)));
+    cr.setAttribute('x1',x(i));cr.setAttribute('x2',x(i));cr.removeAttribute('hidden');tip.hidden=false;
+    tip.innerHTML=`<b>Ronde ${i}</b>`+[...s.players].sort((p,q)=>s.game.high?C[q][i]-C[p][i]:C[p][i]-C[q][i]).map(p=>`<div class="${p===hl?'h':''}"><span>${esc(nm(p,s))}</span><span>${num(C[p][i])}</span></div>`).join('');
+    tip.style.left=(x(i)>W/2?Math.max(0,x(i)-tip.offsetWidth-10):x(i)+10)+'px'},hide=()=>{cr.setAttribute('hidden','');tip.hidden=true};
+  svg.onpointerdown=show;svg.onpointermove=show;svg.onpointerleave=e=>{if(e.pointerType==='mouse')hide()};
+}
+addEventListener('resize',()=>chart());
+function sheet(s,ed){
+  if(!s.rounds.length)return '';const t={};
+  const rows=s.rounds.map((r,i)=>`<tr><th>${ed?`<button data-a="editround" data-i="${i}" aria-label="Ronde ${i+1} verbeteren">${i+1}</button>`:i+1}</th>${s.players.map(p=>{const n=rs(s,r,p);t[p]=(t[p]||0)+n;return `<td><b>${num(t[p])}</b><small><span class="${cls(n)}">${sg(n)}</span>${s.game.type==='bid'?` (${r.tricks[p]}/${r.bids[p]})`:''}</small></td>`}).join('')}</tr>`).reverse().join('');
+  return `<section class="card"><h2>Scoreblad</h2><p class="soft">${s.game.type==='bid'?'Tussen haakjes: gehaald/gezegd. ':''}${ed?'Tik op een rondenummer om een fout te verbeteren.':''}</p><div class="scroll" tabindex="0"><table><thead><tr><th>Ronde</th>${s.players.map(p=>`<th>${esc(nm(p,s))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
+}
+
+/* ---------- reservekopie ---------- */
+const backupCard=()=>!OWN?'':`<div class="card"><h2>Reservekopie</h2><p class="soft">Bewaar alle spelers, spellen en scores in een bestand. Terugzetten voegt toe wat ontbreekt en verandert niets aan wat er al staat.</p><div class="wrap"><button class="b" data-a="backup">Kopie bewaren</button><label class="b lite filebtn">Terugzetten<input type="file" id="bfile" accept=".json,application/json"></label></div><div id="bmsg" role="status"></div></div>`;
+async function backup(){
+  const d=new Date(),name=`goob-game-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`,f=new File([JSON.stringify({app:'drankspellen',v:1,at:Date.now(),S})],name,{type:'application/json'});
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))try{return await navigator.share({files:[f]})}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+async function restore(file){
+  let j;try{j=JSON.parse(await file.text())}catch{}
+  if(j?.app!=='drankspellen'||!obj(j.S)){$('#bmsg').innerHTML=err('Dit is geen reservekopie van deze app.','Niet gelukt.');return}
+  const n={players:0,games:0,sessions:0};
+  for(const c of COLS)for(const [id,o] of Object.entries(obj(j.S[c])?j.S[c]:{}))if(/^[a-z0-9]{1,40}$/.test(id)&&obj(o)&&!Object.hasOwn(S[c],id)){put(c,id,norm(c,o));n[c]++}
+  draw();$('#bmsg').innerHTML=`<p class="info">${n.players+n.games+n.sessions?`Toegevoegd: ${pl(n.sessions,'gespeeld spel','gespeelde spellen')}, ${pl(n.players,'speler','spelers')} en ${pl(n.games,'eigen spel','eigen spellen')}.`:'Alles uit deze kopie stond er al.'}</p>`;
+}
+/* ---------- overzichten ---------- */
+function gameList(l){let d='';return l.map(([id,s])=>{const n=day(s.start-6*36e5),h=n!==d?`<h3>${n}</h3>`:'';d=n;
+  return h+`<button class="card game1" data-a="show" data-id="${esc(id)}"><span class="row"><span class="g"><b>${esc(s.game.name)}</b><br><span class="soft">${esc(ranking(s).map(x=>nm(x.p,s)+' '+num(x.n)).join(', '))}</span></span><span class="tag" style="background:var(--sun)">${esc(join(winners(s).map(p=>nm(p,s))))}</span></span></button>`}).join('')}
+function stats(L){
+  const T={},q=p=>T[p]??={n:0,w:0,bids:0,hit:0,over:0,under:0,best:null,worst:null,g:{},beat:{},lost:{}};
+  for(const s of L){const rk=ranking(s),w=winners(s);
+    for(const {p,n} of rk){const a=q(canon(p)),g=a.g[s.game.name]??={n:0,w:0};a.n++;g.n++;if(w.includes(p)){a.w++;g.w++}
+      for(const o of rk)if(o.p!==p&&o.n!==n){const m=(o.n>n)===s.game.high?a.lost:a.beat,k=canon(o.p);m[k]=(m[k]||0)+1}
+      if(s.game.type==='bid'){if(!a.best||n>a.best.n)a.best={n};
+        for(const r of s.rounds){const b=r.bids[p],t=r.tricks[p],x=bidScore(s.game,b,t);a.bids++;if(b===t)a.hit++;else if(b>t)a.over+=b-t;else a.under+=t-b;if(!a.worst||x<a.worst.n)a.worst={n:x,b,t}}}}}
+  return T;
+}
+const topKey=o=>Object.entries(o).sort((a,b)=>b[1]-a[1])[0];
+
+/* ---------- acties ---------- */
+const ask=(t,y)=>new Promise(r=>{const d=$('#dlg');$('#dlgT').textContent=t;$('#dlgYes').textContent=y;const end=v=>{d.onclose=null;if(d.open)d.close();r(v)};$('#dlgYes').onclick=()=>end(true);$('#dlgNo').onclick=()=>end(false);d.onclose=()=>end(false);d.showModal()});
+const cur=f=>{const s=S.sessions[V.id];if(!s||s.done)return draw();f(curOf(s),s);if(!V.edit)put('sessions',V.id,s);draw()};
+function begin(g,ps){
+  const id=uid(),game=clone(g);delete game.u;
+  const s={gid:g.id,game,players:[...ps],names:Object.fromEntries(ps.map(p=>[p,nm(p)])),rounds:[],live:{},start:Date.now(),done:false};
+  put('sessions',id,s);go('play',{id},true);
+}
+const A={
+  tab:d=>go(d.k),home:()=>go('home'),tabhist:()=>ST.at(-2)?.v==='player'?go('player',{id:ST.at(-2).id}):go('history'),toplayers:()=>go('players'),player:d=>go('player',{id:d.id}),hl:d=>{V.hl=d.p;draw()},more:()=>{V.n=(V.n||60)+60;draw()},
+  play:d=>go('play',{id:d.id}),show:d=>go('done',{id:d.id}),
+  start(d){const l=Object.values(S.sessions).sort((a,b)=>b.start-a.start)[0];if(!pick.length&&l)pick=l.players.map(canon);go('start',{id:d.id})},
+  pick(d){pick=pick.includes(d.id)?pick.filter(x=>x!==d.id):[...pick,d.id];draw()},
+  begin(){begin(games().find(x=>x.id===V.id),pick)},
+  again(){const s=S.sessions[V.id],g=games().find(x=>x.id===s.gid)||s.game;begin(g,s.players)},
+  newgame(){G={name:'',type:'points',unit:'punten',high:true,each:1,ok:5,okPer:1,bad:5,badPer:1,deal:'up',deck:56,max:0,target:0,color:COLORS[Object.keys(S.games).length%COLORS.length]};go('edit')},
+  editgame(d){G=clone(games().find(x=>x.id===d.id));go('edit',{id:d.id})},
+  editback(){V.id?go('start',{id:V.id}):go('home')},
+  async delgame(){const id=V.id;if(await ask(`${S.games[id].name} verwijderen? Gespeelde scores blijven in de historiek.`,'Verwijderen')){drop('games',id);go('home')}},
+  cards:d=>cur((c,s)=>{c.cards=Math.max(1,Math.min(cap(s.game,s.players.length),c.cards+ +d.d));for(const p in c.bids)if(c.bids[p]>c.cards)delete c.bids[p];c.tricks={}}),
+  bid:d=>cur(c=>{c.bids[d.p]=+d.n}),trick:d=>cur(c=>{c.tricks[d.p]=+d.n}),
+  tricks(){cur(c=>{c.phase='tricks'});scrollTo(0,0)},tobid(){cur(c=>{c.phase='bid'})},
+  tapp:d=>cur(c=>{c.tap[d.p]=!c.tap[d.p]}),
+  neg:d=>cur(c=>{c.pts[d.p]=-(+c.pts[d.p]||0)||''}),
+  save(){const s=S.sessions[V.id];if(!s||s.done)return draw();const c=curOf(s);
+    if(s.game.type==='bid'&&(trickErr(s,c)||!s.players.every(p=>c.tricks[p]!=null)))return draw();
+    if(s.game.type==='points'&&!Object.values(c.pts).some(v=>v!=='')){$('#rerr').innerHTML=err('Er is nog geen enkele score ingevuld.');return}
+    const r=clone(c);delete r.idx;delete r.phase;if(s.game.type==='bid')r.cards=c.cards;
+    if(V.edit){s.rounds[V.edit.idx]=r;V.edit=null}else{s.rounds.push(r);s.live={}}
+    put('sessions',V.id,s);draw();scrollTo(0,0)},
+  editround(d){const s=S.sessions[V.id];V.edit={...clone(s.rounds[d.i]),idx:+d.i};if(s.game.type==='bid')V.edit.phase='tricks';draw();scrollTo(0,0)},
+  canceledit(){V.edit=null;draw()},
+  async finish(){const id=V.id,s=S.sessions[id];if(!await ask('Spel afronden? De ronde die nog bezig is, telt niet mee.','Afronden'))return;s.done=true;s.fin=true;s.end=Date.now();s.live={};put('sessions',id,s);go('done',{id},true)},
+  reopen(){const id=V.id,s=S.sessions[id];s.done=false;s.fin=true;put('sessions',id,s);go('play',{id},true)},
+  async delsess(){const id=V.id,s=S.sessions[id];if(!s||s.done||s.fin)return;if(await ask('Dit lopende spel weggooien? De rondes tot nu toe ben je dan kwijt.','Weggooien')&&S.sessions[id]&&!S.sessions[id].fin){drop('sessions',id);go('home')}},
+  async delplayer(d){if(await ask(`${nm(d.id)} uit de lijst halen? Oude scores blijven bewaard. Typ je de naam later opnieuw, dan komen ze weer tevoorschijn.`,'Weghalen')){setAll(canon(d.id),p=>{p.off=true});go('players')}},
+  backup,newgroup:()=>login('ds_create'),
+  async logout(){const n=Object.keys(dirty).length;if(!await ask(n?`Er ${n===1?'staat nog 1 wijziging':`staan nog ${n} wijzigingen`} enkel op dit toestel. Als je nu uitlogt, ben je die kwijt.`:'Uitloggen? De scores verdwijnen van dit toestel, maar blijven bewaard bij de groep.','Uitloggen'))return;
+    db?.stop?.();db=null;group=null;S={players:{},games:{},sessions:{}};B={};dirty={};for(const c of COLS)delete last[c];pick=[];sync='wait';try{localStorage.removeItem(GK)}catch{}keep();go('home')}
+};
+const taken=n=>{CAN=null;const k=nameKey(n),id=Object.keys(S.players).find(p=>nameKey(S.players[p].name)===k);return id&&canon(id)};
+const F={
+  unlock,login:()=>login('ds_login'),
+  addplayer(){const n=clean($('#pname').value),start=V.v==='start';if(!n)return;let id=taken(n),msg='';
+    if(id){const was=people().some(x=>x.id===id);if(!was)setAll(id,p=>{p.off=false});msg=was?start?`${nm(id)} speelde al mee en is aangetikt.`:`${nm(id)} staat al in de lijst.`:`${nm(id)} is terug, met alle oude scores.`}
+    else{id=uid();put('players',id,{name:n,color:COLORS[Object.keys(S.players).length%COLORS.length]})}
+    if(start&&!pick.includes(id))pick.push(id);draw();$('#perr').textContent=msg;$('#pname').focus()},
+  async rename(){const n=clean($('#rname').value),id=canon(V.id),old=nm(id);if(!n||n===old)return;const t=taken(n);
+    if(t&&t!==id){
+      if(Object.values(S.sessions).some(s=>inGame(s,id)&&inGame(s,t))){$('#rerr').innerHTML=err(`${old} en ${nm(t)} speelden samen in hetzelfde spel, dus dat zijn twee verschillende mensen. Kies een andere naam.`);return}
+      if(!await ask(`${nm(t)} bestaat al. Alle scores van ${old} en ${nm(t)} samenvoegen tot één speler? Dit kan je niet ongedaan maken.`,'Samenvoegen'))return;
+      const nt=nm(t);setAll(id,p=>{p.name=nt;p.off=false});CAN=null;go('player',{id:canon(id)},true);return}
+    setAll(id,p=>{p.name=n});draw()},
+  savegame(){G.name=(G.name||'').trim();if(!G.name){$('#gerr').textContent='Geef het spel een naam.';return}
+    G.unit=(G.unit||'').trim()||'punten';if(G.type==='bid'){G.high=true;G.unit='punten';if(!(G.deck>=3)){$('#gerr').textContent='Een boek heeft minstens 3 kaarten nodig: 2 spelers en een troef.';return}}
+    if(G.type==='tap'&&!G.each)G.each=1;
+    const id=V.id||uid(),g=clone(G);delete g.id;put('games',id,g);go('start',{id},true)}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b.dataset)});
+document.addEventListener('submit',e=>{e.preventDefault();F[e.target.dataset.f]?.()});
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
+  if(d.pt){const s=S.sessions[V.id];curOf(s).pts[d.pt]=t.value===''?'':+t.value;if(!V.edit){dirty['sessions/'+V.id]=1;keep()}}
+  else if(d.k&&G&&V.v==='edit'){G[d.k]=d.k==='high'?t.value==='true':t.type==='number'?Math.max(0,Math.round(+t.value)||0):t.value;if(d.k==='type')draw()}
+  else if(d.w){W[d.w]=t.value;draw()}});
+document.addEventListener('input',e=>{if(e.target.id==='pin'&&/^\d{4}$/.test(e.target.value))unlock()});
+document.addEventListener('change',e=>{if(e.target.id==='bfile'&&e.target.files[0])return restore(e.target.files[0]);if(e.target.dataset.pt&&!V.edit)put('sessions',V.id,S.sessions[V.id])});
+
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({V,pick,G,W}));
+const boot=d=>{if(window===top)hist('replaceState',{d:0},'');if(d?.V&&d.V.v!=='home'){V=d.V;ST.push(V);level();pick=d.pick||[];G=d.G;W=d.W||W}draw()};
+if(OWN){
+  document.head.insertAdjacentHTML('beforeend','<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png"><meta name="theme-color" content="#b3122d">');
+  if(location.protocol==='https:')navigator.serviceWorker?.register('sw.js').catch(()=>{});
+}
+hot?.ready?hot.ready(boot):boot(hot?.data);
+connect();
+}
+</script>
+</body>
+</html>
