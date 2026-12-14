@@ -53,6 +53,7 @@ label{display:grid;gap:4px;font-weight:500;font-size:15px}
 .chips button{width:46px;height:46px;border-radius:12px;background:#f7ecee;font-weight:700;font-size:18px}
 .chips button.said{box-shadow:inset 0 0 0 2px var(--ink)}
 .chips button.on{background:var(--ink);color:#fff}
+.chips button:disabled{background:#fff;box-shadow:inset 0 0 0 2px var(--line);color:#a58d93;text-decoration:line-through;cursor:default}
 .filebtn{display:inline-flex;align-items:center;min-height:44px;position:relative;cursor:pointer}.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.filebtn:focus-within{outline:3px solid var(--sun)}
 .who{background:none;width:100%;text-align:left;padding:8px 0;border-top:1px solid var(--line)}.game1{text-align:left;width:100%}
 #chart{position:relative}#chart svg{display:block;touch-action:pan-y}#chart text{font-size:13px;fill:var(--soft)}#chart .v{font-weight:700;font-size:15px;fill:var(--ink)}
@@ -389,7 +390,7 @@ edit(){
   <label>Naam van het spel<input id="g_name" data-k="name" maxlength="30" value="${esc(g.name)}" placeholder="Bijvoorbeeld pesten of bierpong" autocomplete="off"></label>
   ${V.id==='cp'?'':sel('type','Hoe tel je de score?',TYPES)+`<p class="soft">${TYPEX[g.type]}</p>`}
   ${g.type==='bid'?`<h3>Juist voorspeld</h3><div class="two">${n('ok','Vaste punten erbij')}${n('okPer','Extra per slag')}</div><h3>Fout voorspeld</h3><div class="two">${n('bad','Vaste punten eraf')}${n('badPer','Extra eraf per slag ernaast')}</div>
-    ${sel('deal','Kaarten per ronde',{up:'Elke ronde eentje meer',updown:'Omhoog en dan terug naar 1',one:'Altijd 1 kaart'})}<div class="two">${n('deck','Kaarten in het boek',3)}${n('max','Hoogste ronde (0 = zo hoog als kan)')}</div><p class="soft">Er blijft altijd 1 kaart over als troef.</p>`
+    ${sel('deal','Kaarten per ronde',{up:'Elke ronde eentje meer',updown:'Omhoog en dan terug naar 1',one:'Altijd 1 kaart'})}<div class="two">${n('deck','Kaarten in het boek',3)}${n('max','Hoogste ronde (0 = zo hoog als kan)')}</div><p class="soft">Er blijft altijd 1 kaart over als troef.</p>${sel('hook','Mogen de gezegde slagen samen uitkomen?',{true:'Nee, nooit',false:'Ja, dat mag'})}`
   :`${g.type==='tap'?n('each','Hoeveel krijgt wie je aantikt?',1):''}<label>Wat tel je?<input id="g_unit" data-k="unit" maxlength="14" value="${esc(g.unit)}" placeholder="punten, slokken, levens" autocomplete="off"></label>${sel('high','Wie wint?',{true:'Wie het meeste heeft',false:'Wie het minste heeft'})}`}
   ${n('target','Stoppen bij deze score (0 = geen einde)')}
   <p class="soft down" id="gerr" role="alert"></p><button class="b sun wide">Bewaren</button>
@@ -443,31 +444,36 @@ player(){
 };
 function rules(g){
   const u=esc(g.unit),end=g.target?`<p>Het spel stopt bij ${g.target} ${u}.</p>`:'';
-  if(g.type==='bid')return `<p>${g.deal==='one'?'Elke ronde krijgt iedereen 1 kaart.':'In ronde 1 krijgt iedereen 1 kaart, zonder te kijken. Daarna elke ronde een kaart meer'+(g.deal==='updown'?', en op het einde terug naar 1.':'.')} Zeg vooraf hoeveel slagen je haalt.</p>
+  if(g.type==='bid')return `<p>${g.deal==='one'?'Elke ronde krijgt iedereen 1 kaart.':'In ronde 1 krijgt iedereen 1 kaart, zonder te kijken. Daarna elke ronde een kaart meer'+(g.deal==='updown'?', en op het einde terug naar 1.':'.')} Zeg vooraf hoeveel slagen je haalt.</p>${g.hook===false?'':'<p>De gezegde slagen mogen samen <b>nooit uitkomen</b>: bij 1 kaart niet samen 1, bij 2 kaarten niet samen 2, enzovoort. Wie deelt, zegt als laatste en moet dus soms iets anders kiezen.</p>'}
   <div class="row"><span class="g">0 gezegd, 0 gehaald</span><b class="up">${sg(bidScore(g,0,0))}</b></div><div class="row"><span class="g">1 gezegd, 1 gehaald</span><b class="up">${sg(bidScore(g,1,1))}</b></div><div class="row"><span class="g">2 gezegd, 2 gehaald</span><b class="up">${sg(bidScore(g,2,2))}</b></div><div class="row"><span class="g">1 slag ernaast</span><b class="down">${sg(bidScore(g,1,0))}</b></div><div class="row"><span class="g">2 slagen ernaast</span><b class="down">${sg(bidScore(g,2,0))}</b></div>${end}`;
   return `<p>${g.type==='tap'?`Tik elke ronde aan wie ${g.each} ${u} krijgt.`:`Vul elke ronde ${u} in per speler.`} Wie het ${g.high?'meeste':'minste'} heeft, wint.</p>${end}`;
 }
 const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
-function chips(a,p,max,v,said){
-  if(max<=7)return `<div class="chips">${Array.from({length:max+1},(_,i)=>`<button data-a="${a}" data-p="${esc(p)}" data-n="${i}" class="${v===i?'on':''} ${said===i?'said':''}" aria-pressed="${v===i}">${i}</button>`).join('')}</div>`;
+/* de gezegde slagen mogen samen nooit gelijk zijn aan het aantal kaarten; een ronde van vóór deze regel blijft wel te verbeteren */
+const strict=(s,c)=>{const o=c.idx!=null&&s.rounds[c.idx];return s.game.hook!==false&&!(o&&sum(o.bids)===o.cards)};
+const bidErr=(s,c)=>strict(s,c)&&s.players.every(p=>c.bids[p]!=null)&&sum(c.bids)===c.cards;
+/* moet er nog één iemand zeggen, dan ligt vast welk aantal niet meer mag */
+function banned(s,c){const m=s.players.filter(p=>c.bids[p]==null),n=c.cards-sum(c.bids);return strict(s,c)&&m.length===1&&n>=0?{p:m[0],n}:null}
+function chips(a,p,max,v,said,ban){
+  if(max<=7)return `<div class="chips">${Array.from({length:max+1},(_,i)=>`<button data-a="${a}" data-p="${esc(p)}" data-n="${i}" class="${v===i?'on':''} ${said===i?'said':''}" ${ban===i?'disabled':''} aria-pressed="${v===i}">${i}</button>`).join('')}</div>`;
   const start=said??0;return `<div class="step"><button data-a="${a}" data-p="${esc(p)}" data-n="${Math.max(0,(v??start+1)-1)}" aria-label="Minder">−</button><b>${v??'?'}</b><button data-a="${a}" data-p="${esc(p)}" data-n="${Math.min(max,(v??start-1)+1)}" aria-label="Meer">+</button></div>`;
 }
 const ROUND={
 bid(s,c,no){
   const P=s.players,first=P[(no-1)%P.length],deal=P[(no-2+P.length)%P.length],lim=Math.max(1,cap(s.game,P.length)),last=c.idx==null&&s.rounds.at(-1)?.cards;
   if(c.phase==='bid'){
-    const ok=P.every(p=>c.bids[p]!=null),b=sum(c.bids),d=b-c.cards;
+    const ok=P.every(p=>c.bids[p]!=null),b=sum(c.bids),d=b-c.cards,no1=bidErr(s,c),ban=banned(s,c);
     return `<p class="info"><b>${esc(nm(deal,s))}</b> deelt, <b>${esc(nm(first,s))}</b> zegt als eerste.</p><div class="row"><span class="g">Kaarten per speler${c.cards===1?'<br><span class="soft">Niet naar je kaart kijken</span>':''}</span><div class="step"><button data-a="cards" data-d="-1" aria-label="Kaart minder" ${c.cards<2?'disabled':''}>−</button><b>${c.cards}</b><button data-a="cards" data-d="1" aria-label="Kaart meer" ${c.cards>=lim?'disabled':''}>+</button></div></div>
     ${c.cards>=lim?`<p class="info">${capWhy(s.game,P.length)}</p>`:''}${s.game.deal==='up'&&last&&last>=maxCards(s)?`<p class="info"><b>De hoogste ronde is gespeeld.</b> Rond het spel af of speel nog een ronde met ${pl(c.cards,'kaart','kaarten')}.</p>`:''}
     <h3>Hoeveel slagen zeg je?</h3>
-    ${P.map(p=>`<div class="pl"><div class="row">${av(p,s)}<b class="g">${esc(nm(p,s))}</b>${p===first?'<span class="tag">begint</span>':p===deal?'<span class="tag">deelt</span>':''}</div>${chips('bid',p,c.cards,c.bids[p])}</div>`).join('')}
-    ${ok?`<p class="soft">Samen ${b} gezegd voor ${pl(c.cards,'slag','slagen')}${d>0?`: ${d} te veel, er gaat zeker iemand af.`:d<0?`: ${-d} te weinig, er gaat zeker iemand af.`:': het kan voor iedereen kloppen.'}</p>`:''}
-    <button class="b sun wide" data-a="tricks" ${ok?'':'disabled'}>${ok?'Iedereen heeft gezegd, spelen maar':'Nog niet iedereen heeft gezegd'}</button>`;
+    ${P.map(p=>`<div class="pl"><div class="row">${av(p,s)}<b class="g">${esc(nm(p,s))}</b>${p===first?'<span class="tag">begint</span>':p===deal?'<span class="tag">deelt</span>':''}</div>${ban?.p===p?`<p class="info">${esc(nm(p,s))} mag geen <b>${ban.n}</b> zeggen, want dan komen de slagen uit.</p>`:''}${chips('bid',p,c.cards,c.bids[p],undefined,ban?.p===p?ban.n:undefined)}</div>`).join('')}
+    ${no1?err(`Samen ${b} gezegd voor ${pl(c.cards,'slag','slagen')}. De slagen mogen niet uitkomen. ${nm(deal,s)} deelt en zegt als laatste, dus ${nm(deal,s)} kiest een ander aantal.`,'Dit mag niet.'):ok?`<p class="soft">Samen ${b} gezegd voor ${pl(c.cards,'slag','slagen')}${d>0?`: ${d} te veel, er gaat zeker iemand af.`:d<0?`: ${-d} te weinig, er gaat zeker iemand af.`:': het kan voor iedereen kloppen.'}</p>`:''}
+    <button class="b sun wide" data-a="tricks" ${ok&&!no1?'':'disabled'}>${no1?'De slagen mogen niet uitkomen':ok?'Iedereen heeft gezegd, spelen maar':'Nog niet iedereen heeft gezegd'}</button>`;
   }
-  const t=sum(c.tricks),all=P.every(p=>c.tricks[p]!=null),left=c.cards-t,ok=all&&!left,bad=trickErr(s,c);
+  const t=sum(c.tricks),all=P.every(p=>c.tricks[p]!=null),left=c.cards-t,no1=bidErr(s,c),ok=all&&!left&&!no1,bad=no1?`Er is samen ${sum(c.bids)} gezegd voor ${pl(c.cards,'slag','slagen')} en dat mag niet uitkomen. Ga terug en pas aan wat er gezegd is.`:trickErr(s,c);
   return `<h3>Hoeveel slagen heeft iedereen gehaald?</h3>
   ${P.map(p=>{const b=c.bids[p],v=c.tricks[p],n=v==null?null:bidScore(s.game,b,v);return `<div class="pl ${left<0&&v>0?'wrong':''}"><div class="row">${av(p,s)}<span class="g"><b>${esc(nm(p,s))}</b><br><span class="soft">zei ${b}</span></span>${n==null?'':`<b class="${cls(n)}" style="font-size:20px">${sg(n)}</b>`}<button class="hit ${v===b?'on':''}" data-a="trick" data-p="${esc(p)}" data-n="${b}">Gehaald</button></div>${chips('trick',p,c.cards,v,b)}</div>`}).join('')}
-  ${bad?err(bad):''}<button class="b sun wide" data-a="save" ${ok?'':'disabled'}>${ok?'Ronde opslaan':left>0?`Nog ${pl(left,'slag','slagen')} te verdelen`:left<0?`${pl(-left,'slag','slagen')} te veel ingevuld`:'Vul iedereen in, ook wie 0 haalde'}</button>
+  ${bad?err(bad):''}<button class="b sun wide" data-a="save" ${ok?'':'disabled'}>${ok?'Ronde opslaan':no1?'De gezegde slagen mogen niet uitkomen':left>0?`Nog ${pl(left,'slag','slagen')} te verdelen`:left<0?`${pl(-left,'slag','slagen')} te veel ingevuld`:'Vul iedereen in, ook wie 0 haalde'}</button>
   <button class="b lite" data-a="tobid">Terug naar wat iedereen zei</button>`},
 points(s,c){return `${s.players.map(p=>`<div class="row">${av(p,s)}<label class="g" for="pt_${esc(p)}">${esc(nm(p,s))}</label><button class="b lite" data-a="neg" data-p="${esc(p)}" aria-label="Plus of min voor ${esc(nm(p,s))}">±</button><input style="width:96px" id="pt_${esc(p)}" data-pt="${esc(p)}" type="number" inputmode="numeric" placeholder="0" value="${esc(c.pts[p]??'')}"></div>`).join('')}<div id="rerr"></div><button class="b sun wide" data-a="save">Ronde opslaan</button>`},
 tap(s,c){const n=Object.values(c.tap).filter(Boolean).length;return `<p>Wie krijgt ${s.game.each} ${esc(s.game.unit)}?</p><div class="tap">${s.players.map(p=>`<button data-a="tapp" data-p="${esc(p)}" class="${c.tap[p]?'on':''}" aria-pressed="${!!c.tap[p]}">${esc(nm(p,s))}</button>`).join('')}</div><button class="b sun wide" data-a="save" ${n?'':'disabled'}>${n?'Ronde opslaan':'Tik minstens één naam aan'}</button>`}
@@ -546,11 +552,11 @@ const A={
   async delgame(){const id=V.id;if(await ask(`${S.games[id].name} verwijderen? Gespeelde scores blijven in de historiek.`,'Verwijderen')){drop('games',id);go('home')}},
   cards:d=>cur((c,s)=>{c.cards=Math.max(1,Math.min(cap(s.game,s.players.length),c.cards+ +d.d));for(const p in c.bids)if(c.bids[p]>c.cards)delete c.bids[p];c.tricks={}}),
   bid:d=>cur(c=>{c.bids[d.p]=+d.n}),trick:d=>cur(c=>{c.tricks[d.p]=+d.n}),
-  tricks(){cur(c=>{c.phase='tricks'});scrollTo(0,0)},tobid(){cur(c=>{c.phase='bid'})},
+  tricks(){cur((c,s)=>{if(!bidErr(s,c))c.phase='tricks'});scrollTo(0,0)},tobid(){cur(c=>{c.phase='bid'})},
   tapp:d=>cur(c=>{c.tap[d.p]=!c.tap[d.p]}),
   neg:d=>cur(c=>{c.pts[d.p]=-(+c.pts[d.p]||0)||''}),
   save(){const s=S.sessions[V.id];if(!s||s.done)return draw();const c=curOf(s);
-    if(s.game.type==='bid'&&(trickErr(s,c)||!s.players.every(p=>c.tricks[p]!=null)))return draw();
+    if(s.game.type==='bid'&&(bidErr(s,c)||trickErr(s,c)||!s.players.every(p=>c.tricks[p]!=null)))return draw();
     if(s.game.type==='points'&&!Object.values(c.pts).some(v=>v!=='')){$('#rerr').innerHTML=err('Er is nog geen enkele score ingevuld.');return}
     const r=clone(c);delete r.idx;delete r.phase;if(s.game.type==='bid')r.cards=c.cards;
     if(V.edit){s.rounds[V.edit.idx]=r;V.edit=null}else{s.rounds.push(r);s.live={}}
@@ -588,7 +594,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&
 document.addEventListener('submit',e=>{e.preventDefault();F[e.target.dataset.f]?.()});
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(d.pt){const s=S.sessions[V.id];curOf(s).pts[d.pt]=t.value===''?'':+t.value;if(!V.edit){dirty['sessions/'+V.id]=1;keep()}}
-  else if(d.k&&G&&V.v==='edit'){G[d.k]=d.k==='high'?t.value==='true':t.type==='number'?Math.max(0,Math.round(+t.value)||0):t.value;if(d.k==='type')draw()}
+  else if(d.k&&G&&V.v==='edit'){G[d.k]=d.k==='high'||d.k==='hook'?t.value==='true':t.type==='number'?Math.max(0,Math.round(+t.value)||0):t.value;if(d.k==='type')draw()}
   else if(d.w){W[d.w]=t.value;draw()}});
 document.addEventListener('input',e=>{if(e.target.id==='pin'&&/^\d{4}$/.test(e.target.value))unlock()});
 document.addEventListener('change',e=>{if(e.target.id==='bfile'&&e.target.files[0])return restore(e.target.files[0]);if(e.target.dataset.pt&&!V.edit)put('sessions',V.id,S.sessions[V.id])});
