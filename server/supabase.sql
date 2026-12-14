@@ -1,5 +1,5 @@
 -- Plak dit in de SQL Editor van je Supabase-project en klik op Run. Opnieuw uitvoeren mag.
--- De groepsnaam is meteen de toegang: wie hem kent, kan de scores zien en aanpassen.
+-- Wie de code van de app heeft, deelt dezelfde scores: er is één gezamenlijke groep.
 create table if not exists public.ds_groups(
   id bigint generated always as identity primary key,
   name text unique not null);
@@ -36,8 +36,10 @@ alter table public.ds_groups enable row level security;
 alter table public.ds_docs enable row level security;
 revoke all on public.ds_groups, public.ds_docs from public, anon, authenticated;
 
+insert into public.ds_groups(name) values('goob game') on conflict do nothing;
+-- Een meegestuurde groepsnaam telt niet meer, alles komt in de gezamenlijke groep.
 create or replace function public.ds_name(p_group text) returns text
-language sql immutable set search_path='' as $$ select lower(regexp_replace(trim(p_group),'\s+',' ','g')) $$;
+language sql immutable set search_path='' as $$ select 'goob game'::text $$;
 
 create or replace function public.ds_ok(p_key text) returns boolean
 language sql stable security definer set search_path='' as $$ select exists(select 1 from public.ds_app where key::text=p_key) $$;
@@ -62,25 +64,8 @@ drop function if exists public.ds_login(text);
 drop function if exists public.ds_pull(text,bigint);
 drop function if exists public.ds_patch(text,text,jsonb);
 
-create or replace function public.ds_create(p_key text, p_group text) returns json
-language plpgsql security definer set search_path='' as $$
-declare n text:=public.ds_name(p_group);
-begin
-  if not public.ds_ok(p_key) then return json_build_object('ok',false,'error','key'); end if;
-  if n is null or length(n) not between 6 and 40 then return json_build_object('ok',false,'error','short'); end if;
-  if (select count(*) from public.ds_groups)>=200 then return json_build_object('ok',false,'error','full'); end if;
-  insert into public.ds_groups(name) values(n) on conflict do nothing;
-  if not found then return json_build_object('ok',false,'error','exists'); end if;
-  return json_build_object('ok',true);
-end $$;
-
-create or replace function public.ds_login(p_key text, p_group text) returns json
-language plpgsql security definer set search_path='' as $$
-begin
-  if not public.ds_ok(p_key) then return json_build_object('ok',false,'error','key'); end if;
-  if exists(select 1 from public.ds_groups where name=public.ds_name(p_group)) then return json_build_object('ok',true); end if;
-  return json_build_object('ok',false,'error','login');
-end $$;
+drop function if exists public.ds_create(text,text);
+drop function if exists public.ds_login(text,text);
 
 create or replace function public.ds_pull(p_key text, p_group text, p_since bigint) returns json
 language plpgsql security definer set search_path='' as $$
@@ -138,6 +123,6 @@ begin
   return json_build_object('ok',true,'body',b,'seq',s);
 end $$;
 
-revoke all on function public.ds_name(text), public.ds_ok(text), public.ds_open(text), public.ds_create(text,text), public.ds_login(text,text), public.ds_pull(text,text,bigint), public.ds_patch(text,text,text,jsonb) from public, anon, authenticated;
-grant execute on function public.ds_open(text), public.ds_create(text,text), public.ds_login(text,text), public.ds_pull(text,text,bigint), public.ds_patch(text,text,text,jsonb) to anon, authenticated;
+revoke all on function public.ds_name(text), public.ds_ok(text), public.ds_open(text), public.ds_pull(text,text,bigint), public.ds_patch(text,text,text,jsonb) from public, anon, authenticated;
+grant execute on function public.ds_open(text), public.ds_pull(text,text,bigint), public.ds_patch(text,text,text,jsonb) to anon, authenticated;
 notify pgrst, 'reload schema';

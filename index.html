@@ -103,10 +103,9 @@ const pl=(n,a,b)=>n+' '+(n===1?a:b);
 const COLORS=['#0b4f8a','#8a2be2','#0b6b4a','#c2410c','#be185d','#334155','#7a4524','#0e7490','#4d5d0b','#6d28d9'];
 const day=t=>new Date(t).toLocaleDateString('nl-BE',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
 
-/* ---------- eigen site: de groepsnaam is de toegang, zonder Claude-account ---------- */
+/* ---------- eigen site: wie de code heeft, deelt dezelfde scores ---------- */
 const CLOUD={url:'https://vkcjjuzgepxjqojdsxnr.supabase.co',key:'sb_publishable_nVDmsLNiLfNRpHGPE7iqog_HqwF4v2-'};
-const OWN=/(^localhost|^127\.0\.0\.1|\.github\.io)$/.test(location.hostname)&&!window.claude, GK='drankspellen-groep';
-let group=null;try{if(OWN)group=JSON.parse(localStorage.getItem(GK))}catch{}
+const OWN=/(^localhost|^127\.0\.0\.1|\.github\.io)$/.test(location.hostname)&&!window.claude, GK='goobgame-samen', group={name:'goob game'};
 const canLogin=()=>OWN&&!!CLOUD.url;
 /* Toegang tot de app. Op de eigen site controleert de databank de code en geeft ze een sleutel terug, zonder welke
    geen enkele functie iets doet. De code zelf staat dus niet in dit bestand. PIN is enkel voor de privéversie op claude.ai. */
@@ -137,42 +136,26 @@ function groupDb(g){
   const emit=()=>ready&&!off&&subs.forEach(([c,f])=>f({metadata:{fromCache:false},docs:Object.keys(M).filter(k=>k.startsWith(c+'/')).map(k=>({id:k.slice(c.length+1),data:()=>M[k]}))}));
   const take=(k,b,s)=>{if(s<(at[k]||0))return;at[k]=s;if(b)M[k]=b;else delete M[k]};
   const pull=()=>run??=(async()=>{clearTimeout(t);try{const j=await rpc('ds_pull',{p_since:seq},g);if(off)return;for(const d of j.docs){take(d.k,d.body,d.seq);seq=Math.max(seq,d.seq)}ready=true;emit()}
-    catch(e){if(!off)setSync(e.error==='login'?'login':'bad');if(e.error==='login'||e.error==='key')off=true}
+    catch(e){if(!off)setSync('bad');if(e.error==='key')off=true}
     finally{run=null;if(!off)t=setTimeout(pull,document.hidden?30000:4000)}})();
   return{collection:c=>({onSnapshot(f){subs.push([c,f]);pull()}}),async patch(k,ops){const j=await rpc('ds_patch',{p_k:k,p_ops:ops},g);take(k,j.body,j.seq);return j.body},stop(){off=true;clearTimeout(t)},pull,emit};
 }
-const loginCard=()=>!canLogin()?'':group?`<div class="card"><div class="row"><span class="g"><b>Groep ${esc(group.name)}</b><br><span class="soft">Laat anderen met deze groepsnaam inloggen, dan zien jullie dezelfde scores.</span></span><button class="b lite" data-a="logout">Uitloggen</button></div></div>`
- :`<form class="card" data-f="login"><h2>Samen volgen? Hoeft niet</h2><p class="soft">Eén gsm is genoeg: jij vult alles in voor iedereen. Wil je de scores op meer gsm's zien, kies dan een groepsnaam. Wie die kent, kan alles zien en aanpassen, dus neem een naam die niemand zomaar raadt.</p><label>Groepsnaam<input id="lg" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="bijvoorbeeld zatte zeven 42"></label><div id="lerr"></div><div class="two"><button class="b sun">Inloggen</button><button type="button" class="b lite" data-a="newgroup">Nieuwe groep</button></div></form>`;
-const LOGERR={login:'Deze groep bestaat niet. Kijk de naam na of maak een nieuwe groep.',exists:'Deze groepsnaam bestaat al. Kies een andere, of klik op Inloggen als het jullie groep is.',short:'Geef een groepsnaam van 6 tot 40 tekens.',full:'Er kunnen nu geen groepen meer bij.'};
-async function login(f,name=$('#lg').value){
-  const g={name:name.trim().replace(/\s+/g,' ').toLowerCase()},bad=e=>{const b=$('#lerr');if(b)b.innerHTML=LOGERR[e]?err(LOGERR[e]):err('Controleer je internet en probeer opnieuw.','Geen verbinding.')};
-  if(g.name.length<6)return bad('short');
-  try{await rpc(f,{},g)}catch(e){bad(e.error);return false}
-  if(group)leave();
-  group=g;try{localStorage.setItem(GK,JSON.stringify(g))}catch{}
-  /* wat al op dit toestel stond, gaat mee naar de groep */
-  for(const c of COLS)for(const id in S[c]){dirty[c+'/'+id]=1;delete B[c+'/'+id]}keep();draw();connect();return true;
+/* Eerste keer met de code: spellen die al op dit toestel stonden, gaan mee naar de gedeelde scores. */
+function enlist(){
+  try{if(localStorage.getItem(GK))return;localStorage.setItem(GK,'1')}catch{return}
+  for(const c of COLS)for(const id in S[c]){dirty[c+'/'+id]=1;delete B[c+'/'+id]}keep();
 }
-function leave(){db?.stop?.();db=null;group=null;S={players:{},games:{},sessions:{}};B={};dirty={};for(const c of COLS)delete last[c];pick=[];sync='wait';try{localStorage.removeItem(GK)}catch{}keep()}
-
-/* ---------- uitnodiging: link met groep en spel achter #, dat deel gaat nooit naar de webserver ---------- */
-let invite=null, openId=null;
-const inviteUrl=id=>location.origin+location.pathname+'#'+new URLSearchParams({g:group.name,s:id});
+/* ---------- uitnodiging: link naar één spel; het deel achter # gaat nooit naar de webserver ---------- */
+let openId=null;
+const inviteUrl=id=>location.origin+location.pathname+'#'+new URLSearchParams({s:id});
 function readInvite(){
-  if(!OWN||!location.hash)return;const p=new URLSearchParams(location.hash.slice(1)),g=p.get('g'),s=p.get('s');
-  if(g&&g.length>=6&&g.length<=40)invite={g:g.toLowerCase(),s:/^[a-z0-9]{1,40}$/.test(s||'')?s:null};
+  if(!OWN||!location.hash)return;const s=new URLSearchParams(location.hash.slice(1)).get('s');
+  if(/^[a-z0-9]{1,40}$/.test(s||''))openId=s;
   try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
 }
-const openShared=()=>{if(openId&&S.sessions[openId]){const id=openId;openId=null;go('play',{id})}};
-async function join_(){
-  const v=invite;invite=null;
-  if(group?.name===v.g){openId=v.s;connect();return openShared()}
-  const n=Object.keys(dirty).length,local=!group&&Object.keys(S.sessions).length;
-  if(!await ask(`Meevolgen met groep ${v.g}?`+(group?` Je verlaat dan groep ${group.name}. Die scores blijven daar bewaard.${n?' Let op: wat nog niet doorgestuurd is, ben je kwijt.':''}`:local?' De spellen op dit toestel komen dan ook in die groep.':''),'Meevolgen'))return connect();
-  V.v!=='home'&&go('home');
-  if(await login('ds_login',v.g)){openId=v.s;openShared();setTimeout(()=>openId=null,15000)}else if(group)connect();
-}
-addEventListener('hashchange',()=>{readInvite();if(invite&&!locked())join_()});
+/* opent zodra het spel binnen is; niet meer na 20 seconden, dan is iemand al met iets anders bezig */
+const openShared=()=>{if(!openId||locked())return;const id=openId;if(S.sessions[id]){openId=null;go('play',{id})}else setTimeout(()=>{if(openId===id)openId=null},20000)};
+addEventListener('hashchange',()=>{readInvite();openShared();db?.pull?.()});
 
 /* ---------- opslag: lokaal eerst, daarna naar de gedeelde databank ---------- */
 const TYPES={bid:'Slagen voorspellen',points:'Punten invullen',tap:'Namen aantikken'};
@@ -234,7 +217,7 @@ async function flush(){
       else{delete B[k];delete S[c][id]}
       if(!more.length&&!gone)delete dirty[k];
       keep();setSync('ok');if(sent&&(!got||diff(sent,got).length))remote();
-    }catch(e){if(D===db){setSync(e?.error==='login'?'login':'bad');if(!['revoked','not_granted','invalid_argument'].includes(e?.code))retry=setTimeout(flush,10000)}break}
+    }catch(e){if(D===db){setSync('bad');if(!['revoked','not_granted','invalid_argument'].includes(e?.code))retry=setTimeout(flush,10000)}break}
   }
   flying='';busy=false;if(D!==db)return flush();
   /* verse stand, niet de vorige: daarin ontbreekt wat net verstuurd is */
@@ -253,11 +236,10 @@ function ingest(c){
   if(ch){keep();remote()}
 }
 const setSync=s=>{if(sync!==s){sync=s;const n=$('#sync');if(n)n.textContent=syncText()}};
-const syncText=()=>OWN?(!group?'Scores staan op dit toestel.':sync==='ok'?'Alles is bewaard bij je groep.':sync==='login'?'Deze groep bestaat niet meer. Log uit en maak een nieuwe.':'Geen verbinding. Scores staan veilig op dit toestel en worden later doorgestuurd.'):sync==='ok'?'Alles is bewaard in je account.':sync==='wait'?'Verbinding met je account zoeken. Scores staan intussen veilig op dit toestel.':'Scores staan nu enkel op dit toestel.';
+const syncText=()=>OWN?(!canLogin()?'Scores staan op dit toestel.':sync==='ok'?'Alles is online bewaard. Iedereen met de code ziet dezelfde scores.':sync==='wait'?'Verbinding zoeken. Scores staan intussen veilig op dit toestel.':'Geen verbinding. Scores staan veilig op dit toestel en worden later doorgestuurd.'):sync==='ok'?'Alles is bewaard in je account.':sync==='wait'?'Verbinding met je account zoeken. Scores staan intussen veilig op dit toestel.':'Scores staan nu enkel op dit toestel.';
 async function connect(){
   if(locked())return;
-  if(invite)return join_();
-  if(OWN)db=canLogin()&&group?groupDb(group):null;
+  if(OWN){db?.stop?.();db=null;if(canLogin()){enlist();db=groupDb(group);openShared()}}
   else try{db=await window.claude?.use?.('db')}catch{}
   if(!db)return setSync('bad');
   const D=db;for(const c of COLS)D.collection(c).onSnapshot(q=>{if(D===db){last[c]=q;ingest(c);openShared()}},()=>setSync('bad'));
@@ -387,7 +369,7 @@ home(){
   <button class="hero" data-a="start" data-id="cp">${art}<span class="cap"><b>${esc(cp.name)}</b>Zeg je slagen, haal je slagen. De punten tellen zichzelf.</span></button>
   <div class="games">${g.map(x=>`<button class="game" data-a="start" data-id="${esc(x.id)}"><i style="background:${esc(x.color)}">${esc([...x.name][0]?.toUpperCase())}</i><span>${esc(x.name)}<small>${TYPES[x.type]||''}</small></span></button>`).join('')}
   <button class="game new" data-a="newgame"><i>+</i><span>Nieuw spel maken</span></button></div>
-  ${loginCard()}<p class="note" id="sync">${syncText()}</p>`},
+  <p class="note" id="sync">${syncText()}</p>`},
 
 start(){
   const g=games().find(x=>x.id===V.id);if(!g)return VIEW.home();
@@ -432,9 +414,8 @@ done(){
 
 share(){
   const s=S.sessions[V.id];if(!s)return VIEW.home();
-  return top_('Meevolgen','toplay')+(group?`<div class="card"><h2>Stuur deze link</h2><p>Wie hem opent en de code van de app ingeeft, zit meteen in dit spel. Jullie zien elkaars invoer na enkele seconden.</p><label>Link<input id="slink" type="text" readonly value="${esc(inviteUrl(V.id))}"></label><div class="wrap"><button class="b sun" data-a="sendlink">Versturen</button><button class="b lite" data-a="copylink">Kopiëren</button></div><div id="smsg" role="status"></div></div>
-  <div class="card"><h2>Lukt de link niet?</h2><p>Laat de ander op het beginscherm inloggen met deze groepsnaam:</p><p class="info"><b>${esc(group.name)}</b></p><p class="soft">Wie meevolgt, ziet ook de andere spellen van deze groep en kan scores invullen en verbeteren.</p></div>`
-  :`<div class="card"><h2>Samen hetzelfde spel zien</h2><p>Eén gsm is genoeg om te spelen. Wil iemand toch mee kijken of invullen, maak dan een link voor dit spel.</p><p class="soft">Je spellen worden daarvoor online bewaard in een eigen groep.</p><div id="lerr"></div><button class="b sun wide" data-a="mklink">Link maken</button></div>`)},
+  return top_('Meevolgen','toplay')+`<div class="card"><h2>Stuur deze link</h2><p>Wie hem opent en de code ingeeft, zit meteen in dit spel. Jullie zien elkaars invoer na enkele seconden en kunnen allebei invullen.</p><label>Link<input id="slink" type="text" readonly value="${esc(inviteUrl(V.id))}"></label><div class="wrap"><button class="b sun" data-a="sendlink">Versturen</button><button class="b lite" data-a="copylink">Kopiëren</button></div><div id="smsg" role="status"></div></div>
+  <div class="card"><h2>Zonder link</h2><p>Heeft de ander Goob Game al open? Dan staat dit spel daar vanzelf op het beginscherm. Tik er op <b>Verder</b>.</p></div>`},
 
 history(){
   const all=Object.entries(S.sessions).filter(([,s])=>s.done).sort((a,b)=>b[1].start-a[1].start),names=[...new Set(all.map(([,s])=>s.game.name))].sort(),P=people().filter(x=>x.n).sort((a,b)=>a.name.localeCompare(b.name));
@@ -581,16 +562,13 @@ const A={
   async delsess(){const id=V.id,s=S.sessions[id];if(!s||s.done||s.fin)return;if(await ask('Dit lopende spel weggooien? De rondes tot nu toe ben je dan kwijt.','Weggooien')&&S.sessions[id]&&!S.sessions[id].fin){drop('sessions',id);go('home')}},
   async delplayer(d){if(await ask(`${nm(d.id)} uit de lijst halen? Oude scores blijven bewaard. Typ je de naam later opnieuw, dan komen ze weer tevoorschijn.`,'Weghalen')){setAll(canon(d.id),p=>{p.off=true});go('players')}},
   share:d=>go('share',{id:d.id}),toplay:()=>go('play',{id:V.id}),
-  async mklink(){const a='abcdefghjkmnpqrstuvwxyz23456789',n='goob '+[...crypto.getRandomValues(new Uint8Array(8))].map(x=>a[x%a.length]).join('');await login('ds_create',n)},
   async sendlink(){const u=$('#slink').value;if(navigator.share)try{return await navigator.share({title:'Goob Game',text:'Volg ons spel mee in Goob Game',url:u})}catch(e){if(e.name==='AbortError')return}A.copylink()},
   async copylink(){const i=$('#slink');let ok=true;try{await navigator.clipboard.writeText(i.value)}catch{i.select();ok=document.execCommand('copy')}$('#smsg').innerHTML=`<p class="info">${ok?'Link gekopieerd. Plak hem in een bericht.':'Houd de link ingedrukt om hem te kopiëren.'}</p>`},
-  backup,newgroup:()=>login('ds_create'),
-  async logout(){const n=Object.keys(dirty).length;if(!await ask(n?`Er ${n===1?'staat nog 1 wijziging':`staan nog ${n} wijzigingen`} enkel op dit toestel. Als je nu uitlogt, ben je die kwijt.`:'Uitloggen? De scores verdwijnen van dit toestel, maar blijven bewaard bij de groep.','Uitloggen'))return;
-    leave();go('home')}
+  backup
 };
 const taken=n=>{CAN=null;const k=nameKey(n),id=Object.keys(S.players).find(p=>nameKey(S.players[p].name)===k);return id&&canon(id)};
 const F={
-  unlock,login:()=>login('ds_login'),
+  unlock,
   addplayer(){const n=clean($('#pname').value),start=V.v==='start';if(!n)return;let id=taken(n),msg='';
     if(id){const was=people().some(x=>x.id===id);if(!was)setAll(id,p=>{p.off=false});msg=was?start?`${nm(id)} speelde al mee en is aangetikt.`:`${nm(id)} staat al in de lijst.`:`${nm(id)} is terug, met alle oude scores.`}
     else{id=uid();put('players',id,{name:n,color:COLORS[Object.keys(S.players).length%COLORS.length]})}
