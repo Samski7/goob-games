@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Goob Game</title>
-<meta name="claude:search" content="Goob Game: scorebord-app voor drankspellen en kaartspellen, gemaakt voor de gsm. Houdt bij Chinees poepen per ronde bij hoeveel slagen iedereen zegt en haalt en rekent de punten uit. Je maakt er ook eigen spellen in, bekijkt de historiek en ziet per speler de statistieken. Witte speelkaarten op een lakrode achtergrond.">
+<title>Goob Games</title>
+<meta name="claude:search" content="Goob Games: scorebord-app voor drankspellen en kaartspellen, gemaakt voor de gsm. Houdt bij Chinees poepen per ronde bij hoeveel slagen iedereen zegt en haalt en rekent de punten uit. Je maakt er ook eigen spellen in, bekijkt de historiek en ziet per speler de statistieken. Witte speelkaarten op een lakrode achtergrond.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Rubik:wght@400;500;700&display=swap">
 <style>
 :root{color-scheme:light;--bg:#b3122d;--deep:#7d0a1d;--ink:#22070d;--soft:#74545b;--card:#fff;--line:#ecdadd;--pink:#ffd3dc;--sun:#ffd21f;--good:#0b6b4a;--bad:#b3122d;--disp:"Dela Gothic One","Arial Black",sans-serif}
@@ -361,12 +361,12 @@ const poop=`<g><path d="M-44 44c-16-2-16-27 3-29-9-17 7-27 17-25-5-15 10-21 18-2
 const art=`<svg viewBox="0 0 400 235" aria-hidden="true"><rect width="400" height="235" fill="#ffd3dc"/><circle cx="200" cy="215" r="172" fill="#ffb3c2"/>${playCard(88,158,-24,'3','#22070d','<g transform="rotate(180)">'+heart('#22070d')+'</g><path d="M-6 20h12l7 28h-26z" fill="#22070d"/>')}${playCard(312,158,24,'2','#b3122d',heart('#b3122d'))}${playCard(200,128,0,'1','#7a4524',poop)}</svg>`;
 
 const logo='<svg viewBox="0 0 184 150" role="img" aria-label="GG">'+[[51,79,-8,'#fff','#b3122d'],[133,79,8,'#fff','#22070d']].map(([x,y,a,f,c])=>`<g transform="translate(${x} ${y}) rotate(${a})"><rect x="-38" y="-57" width="82" height="122" rx="13" fill="#22070d" opacity=".3"/><rect x="-41" y="-61" width="82" height="122" rx="13" fill="${f}" stroke="#b3122d" stroke-width="4"/><text y="22" text-anchor="middle" font-family="Dela Gothic One,Arial Black,sans-serif" font-size="62" fill="${c}">G</text></g>`).join('')+'</svg>';
-const gate=()=>`<div class="gate">${logo}<h1>Goob Game</h1><form class="card" data-f="unlock"><label>Code<input id="pin" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="pinerr"></label><div id="pinerr"></div><button class="b sun wide">Binnen</button></form></div>`;
+const gate=()=>`<div class="gate">${logo}<h1>Goob Games</h1><form class="card" data-f="unlock"><label>Code<input id="pin" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="pinerr"></label><div id="pinerr"></div><button class="b sun wide">Binnen</button></form></div>`;
 
 const VIEW={
 home(){
   const o=open(),[cp,...g]=games();
-  return `<div class="brand">${logo}<h1>Goob Game</h1><claude-share></claude-share></div>
+  return `<div class="brand">${logo}<h1>Goob Games</h1><claude-share></claude-share></div>
   ${o.map(([id,s])=>`<div class="card"><div class="row"><div class="g"><h3>${esc(s.game.name)}</h3><p class="soft">Ronde ${s.rounds.length+1}: ${esc(s.players.map(p=>nm(p,s)).join(', '))}</p></div><button class="b sun" data-a="play" data-id="${esc(id)}">Verder</button></div></div>`).join('')}
   <button class="hero" data-a="start" data-id="cp">${art}<span class="cap"><b>${esc(cp.name)}</b>Voorspel je slagen</span></button>
   <div class="games">${g.map(x=>`<button class="game" data-a="start" data-id="${esc(x.id)}"><i style="background:${esc(x.color)}">${esc([...x.name][0]?.toUpperCase())}</i><span>${esc(x.name)}<small>${TYPES[x.type]||''}</small></span></button>`).join('')}
@@ -503,7 +503,7 @@ function sheet(s,ed){
 /* ---------- reservekopie ---------- */
 const backupCard=()=>!OWN?'':`<div class="card"><h2>Reservekopie</h2><div class="wrap"><button class="b" data-a="backup">Bewaren</button><label class="b lite filebtn">Terugzetten<input type="file" id="bfile" accept=".json,application/json"></label></div><div id="bmsg" role="status"></div></div>`;
 async function backup(){
-  const d=new Date(),name=`goob-game-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`,f=new File([JSON.stringify({app:'drankspellen',v:1,at:Date.now(),S})],name,{type:'application/json'});
+  const d=new Date(),name=`goob-games-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`,f=new File([JSON.stringify({app:'drankspellen',v:1,at:Date.now(),S})],name,{type:'application/json'});
   if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))try{return await navigator.share({files:[f]})}catch(e){if(e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 }
