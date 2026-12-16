@@ -250,7 +250,7 @@ addEventListener('online',()=>flush());
 document.addEventListener('visibilitychange',()=>{flush();awake();if(!document.hidden)db?.pull?.()});
 
 /* ---------- spellen en puntentelling ---------- */
-const CP={id:'cp',name:'Chinees poepen',type:'bid',unit:'punten',high:true,ok:5,okPer:1,bad:5,badPer:1,deal:'updown',deck:56,max:0,target:0,color:'#b3122d'};
+const CP={id:'cp',name:'Chinees poepen',type:'bid',unit:'punten',high:true,ok:5,okPer:1,bad:5,badPer:1,deal:'updown',deck:52,max:0,target:0,color:'#b3122d'};
 const TYPEX={bid:'Zeg vooraf hoeveel slagen je haalt.',points:'Vul per ronde punten in.',tap:'Tik aan wie wint of verliest.'};
 const games=()=>[{...CP,...S.games.cp,id:'cp',type:'bid'},...Object.entries(S.games).filter(([k])=>k!=='cp').map(([id,g])=>({...g,id})).sort((a,b)=>a.name.localeCompare(b.name))];
 const bidScore=(g,b,t)=>b===t?g.ok+g.okPer*t:-(g.bad+g.badPer*Math.abs(b-t));
@@ -279,8 +279,9 @@ const col=p=>S.players[canon(p)]?.color||'#74545b';
 const av=(p,s)=>`<span class="av" style="background:${esc(col(p))}" aria-hidden="true">${esc([...nm(p,s)][0]?.toUpperCase())}</span>`;
 const join=a=>a.length<2?a[0]||'':a.slice(0,-1).join(', ')+' en '+a.at(-1);
 /* er moet altijd 1 kaart overblijven als troef */
-const cap=(g,n)=>Math.floor(((g.deck||56)-1)/n);
+const cap=(g,n)=>Math.floor(((g.deck||52)-1)/n);
 const maxCards=s=>Math.max(1,Math.min(s.game.max||99,cap(s.game,s.players.length)));
+const deckRow=(n,a)=>`<div class="row"><span class="g">Kaarten in boek</span><div class="step"><button data-a="${a}" data-d="-1" aria-label="Kaart minder in boek" ${n<=3?'disabled':''}>−</button><b>${n}</b><button data-a="${a}" data-d="1" aria-label="Kaart meer in boek" ${n>=104?'disabled':''}>+</button></div></div>`;
 const capWhy=(g,n)=>{const c=cap(g,n);return `Max. ${pl(c,'kaart','kaarten')} per speler (${n} × ${c} + 1 troef).`};
 function trickErr(s,c){
   const P=s.players,t=sum(c.tricks),who=P.filter(p=>c.tricks[p]>0);
@@ -380,7 +381,7 @@ start(){
   const n=pick.length,full=g.type==='bid'&&n>1&&cap(g,n)<1,few=n<2||full;
   return top_(g.name,'home')+`<div class="card"><h2>Wie doet mee?</h2><p class="soft">${all.length?'Tik aan in zitvolgorde.':'Voeg de spelers toe in zitvolgorde.'}</p>
   ${all.length?`<div class="wrap">${all.map(({id,name})=>{const i=pick.indexOf(id);return `<button class="pick ${i>=0?'on':''}" data-a="pick" data-id="${esc(id)}" aria-pressed="${i>=0}">${i>=0?`<span class="av">${i+1}</span>`:av(id)}${esc(name)}</button>`}).join('')}</div>`:''}
-  <form class="row" data-f="addplayer"><input id="pname" class="g" maxlength="20" placeholder="Nieuwe speler" aria-label="Naam van een speler" autocomplete="off"><button class="b lite">Toevoegen</button></form><p class="soft down" id="perr" role="alert"></p>${g.type==='bid'&&n>1?full?err(`Te weinig kaarten voor ${n} spelers.`):`<p class="info">${capWhy(g,n)}${g.deal==='updown'?` ${pl(2*Math.max(1,Math.min(g.max||99,cap(g,n)))-1,'ronde','rondes')}.`:''}</p>`:''}</div>
+  <form class="row" data-f="addplayer"><input id="pname" class="g" maxlength="20" placeholder="Nieuwe speler" aria-label="Naam van een speler" autocomplete="off"><button class="b lite">Toevoegen</button></form><p class="soft down" id="perr" role="alert"></p>${g.type==='bid'?deckRow(g.deck||52,'deck'):''}${g.type==='bid'&&n>1?full?err(`Te weinig kaarten voor ${n} spelers.`):`<p class="info">${capWhy(g,n)}${g.deal==='updown'?` ${pl(2*Math.max(1,Math.min(g.max||99,cap(g,n)))-1,'ronde','rondes')}.`:''}</p>`:''}</div>
   <button class="b sun wide" data-a="begin" ${few?'disabled':''}>${pick.length<2?'Kies minstens 2 spelers':`Start (${pick.length} spelers)`}</button>
   <div class="card"><h2>Regels</h2>${rules(g)}<div class="wrap"><button class="b lite" data-a="editgame" data-id="${esc(g.id)}">Aanpassen</button></div></div>`},
 
@@ -460,7 +461,7 @@ bid(s,c,no){
   const P=s.players,first=P[(no-1)%P.length],deal=P[(no-2+P.length)%P.length],lim=Math.max(1,cap(s.game,P.length)),last=c.idx==null&&s.rounds.at(-1)?.cards;
   if(c.phase==='bid'){
     const ok=P.every(p=>c.bids[p]!=null),b=sum(c.bids),d=b-c.cards,no1=bidErr(s,c),ban=banned(s,c);
-    return `<div class="row"><span class="g">Kaarten${c.cards===1?'<br><span class="soft">Niet kijken</span>':''}</span>${s.game.deal==='updown'&&c.idx==null?`${canTurn(s,c)?'<button class="mini" data-a="turn">Nu al dalen</button>':''}<span class="soft">${c.cards>=maxCards(s)?'hoogste':falling(s)?'omlaag':'omhoog'}</span><b class="big">${c.cards}</b></div>`:`<div class="step"><button data-a="cards" data-d="-1" aria-label="Kaart minder" ${c.cards<2?'disabled':''}>−</button><b>${c.cards}</b><button data-a="cards" data-d="1" aria-label="Kaart meer" ${c.cards>=lim?'disabled':''}>+</button></div></div>${c.cards>=lim?`<p class="info">${capWhy(s.game,P.length)}</p>`:''}`}
+    return `<div class="row"><span class="g">Kaarten${c.cards===1?'<br><span class="soft">Niet kijken</span>':''}</span>${s.game.deal==='updown'&&c.idx==null?`${canTurn(s,c)?'<button class="mini" data-a="turn">Nu al dalen</button>':''}<span class="soft">${c.cards>=maxCards(s)?'hoogste':falling(s)?'omlaag':'omhoog'}</span><b class="big">${c.cards}</b></div>`:`<div class="step"><button data-a="cards" data-d="-1" aria-label="Kaart minder" ${c.cards<2?'disabled':''}>−</button><b>${c.cards}</b><button data-a="cards" data-d="1" aria-label="Kaart meer" ${c.cards>=lim?'disabled':''}>+</button></div></div>${c.cards>=lim?`<p class="info">${capWhy(s.game,P.length)}</p>`:''}`}${c.idx==null&&!s.rounds.length?deckRow(s.game.deck||52,'sdeck')+`<p class="info">${capWhy(s.game,P.length)}</p>`:''}
     ${s.game.deal==='up'&&last&&last>=maxCards(s)?`<p class="info">Hoogste ronde gespeeld. Rond af of speel verder.</p>`:''}
     <h3>Hoeveel slagen zeg je?</h3>
     ${P.map(p=>`<div class="pl"><div class="row">${av(p,s)}<b class="g">${esc(nm(p,s))}</b>${p===first?'<span class="tag">begint</span>':p===deal?'<span class="tag">deelt</span>':''}</div>${ban?.p===p?`<p class="info">${esc(nm(p,s))} mag geen <b>${ban.n}</b> zeggen.</p>`:''}${chips('bid',p,c.cards,c.bids[p],undefined,ban?.p===p?ban.n:undefined)}</div>`).join('')}
@@ -541,10 +542,12 @@ const A={
   tab:d=>go(d.k),home:()=>go('home'),tabhist:()=>ST.at(-2)?.v==='player'?go('player',{id:ST.at(-2).id}):go('history'),toplayers:()=>go('players'),player:d=>go('player',{id:d.id}),hl:d=>{V.hl=d.p;draw()},more:()=>{V.n=(V.n||60)+60;draw()},
   play:d=>go('play',{id:d.id}),show:d=>go('done',{id:d.id}),
   start(d){const l=Object.values(S.sessions).sort((a,b)=>b.start-a.start)[0];if(!pick.length&&l)pick=l.players.map(canon);go('start',{id:d.id})},
+  deck(d){const g=games().find(x=>x.id===V.id);if(!g)return;const o={...g};delete o.id;o.deck=Math.min(104,Math.max(3,(g.deck||52)+ +d.d));put('games',g.id,o);draw()},
+  sdeck(d){const s=S.sessions[V.id];if(!s||s.done||s.rounds.length)return draw();s.game.deck=Math.min(104,Math.max(3,(s.game.deck||52)+ +d.d));const c=curOf(s);if(c.cards>maxCards(s))c.cards=maxCards(s);put('sessions',V.id,s);draw()},
   pick(d){pick=pick.includes(d.id)?pick.filter(x=>x!==d.id):[...pick,d.id];draw()},
   begin(){begin(games().find(x=>x.id===V.id),pick)},
   again(){const s=S.sessions[V.id],g=games().find(x=>x.id===s.gid)||s.game;begin(g,s.players)},
-  newgame(){G={name:'',type:'points',unit:'punten',high:true,each:1,ok:5,okPer:1,bad:5,badPer:1,deal:'updown',deck:56,max:0,target:0,color:COLORS[Object.keys(S.games).length%COLORS.length]};go('edit')},
+  newgame(){G={name:'',type:'points',unit:'punten',high:true,each:1,ok:5,okPer:1,bad:5,badPer:1,deal:'updown',deck:52,max:0,target:0,color:COLORS[Object.keys(S.games).length%COLORS.length]};go('edit')},
   editgame(d){G=clone(games().find(x=>x.id===d.id));go('edit',{id:d.id})},
   editback(){V.id?go('start',{id:V.id}):go('home')},
   async delgame(){const id=V.id;if(await ask(`${S.games[id].name} verwijderen? Scores blijven bewaard.`,'Verwijderen')){drop('games',id);go('home')}},
