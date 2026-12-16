@@ -61,6 +61,7 @@ label{display:grid;gap:4px;font-weight:500;font-size:15px}
 .brand{display:flex;align-items:center;gap:12px}.brand svg{width:70px;height:57px;flex:none}.brand h1{flex:1}
 .gate{min-height:70vh;display:grid;align-content:center;gap:16px;justify-items:center;text-align:center}.gate>svg{width:184px;height:150px}.gate .card{width:100%;max-width:340px;text-align:left}.gate #pin{font-size:30px;font-weight:700;text-align:center;letter-spacing:.35em;padding-left:.35em}
 .big{font-size:28px}.mini{justify-self:end;background:none;color:var(--soft);font-size:14px;text-decoration:underline;padding:0 4px}
+.deckin{width:96px!important;text-align:center;font:400 24px/1 var(--disp)!important}.err-t{margin:4px 0 0;color:#b00020;font-weight:700;font-size:14px}.err-t:empty{display:none}
 ul{margin:0;padding-left:20px;display:grid;gap:4px}
 .hit{background:#dff3ea;color:#07452f;border-radius:10px;padding:4px 14px;font-weight:700;font-size:15px}
 .hit.on{background:var(--good);color:#fff}
@@ -281,7 +282,7 @@ const join=a=>a.length<2?a[0]||'':a.slice(0,-1).join(', ')+' en '+a.at(-1);
 /* er moet altijd 1 kaart overblijven als troef */
 const cap=(g,n)=>Math.floor(((g.deck||52)-1)/n);
 const maxCards=s=>Math.max(1,Math.min(s.game.max||99,cap(s.game,s.players.length)));
-const deckRow=(n,a)=>`<div class="row"><span class="g">Kaarten in boek</span><div class="step"><button data-a="${a}" data-d="-1" aria-label="Kaart minder in boek" ${n<=3?'disabled':''}>−</button><b>${n}</b><button data-a="${a}" data-d="1" aria-label="Kaart meer in boek" ${n>=104?'disabled':''}>+</button></div></div>`;
+const deckRow=(n,a)=>`<div class="row"><label class="g" for="deckin">Kaarten in boek</label><input id="deckin" class="deckin" type="number" inputmode="numeric" min="3" max="104" value="${n}" data-deck="${a}" aria-describedby="deckerr"></div><p class="err-t" id="deckerr" role="alert"></p>`;
 const capWhy=(g,n)=>{const c=cap(g,n);return `Max. ${pl(c,'kaart','kaarten')} per speler (${n} × ${c} + 1 troef).`};
 function trickErr(s,c){
   const P=s.players,t=sum(c.tricks),who=P.filter(p=>c.tricks[p]>0);
@@ -538,12 +539,16 @@ function begin(g,ps){
   const s={gid:g.id,game,players:[...ps],names:Object.fromEntries(ps.map(p=>[p,nm(p)])),rounds:[],live:{},start:Date.now(),done:false};
   seen.add(id);put('sessions',id,s);go('play',{id},true);
 }
+/* aantal kaarten in het boek: 'deck' = bewaren in het spel, 'sdeck' = enkel dit lopende spel (voor ronde 1) */
+function setDeck(a,n){
+  if(a==='deck'){const g=games().find(x=>x.id===V.id);if(!g)return;const o={...g};delete o.id;o.deck=n;put('games',g.id,o)}
+  else{const s=S.sessions[V.id];if(!s||s.done||s.rounds.length)return draw();s.game.deck=n;const c=curOf(s);if(c.cards>maxCards(s))c.cards=maxCards(s);put('sessions',V.id,s)}
+  draw();
+}
 const A={
   tab:d=>go(d.k),home:()=>go('home'),tabhist:()=>ST.at(-2)?.v==='player'?go('player',{id:ST.at(-2).id}):go('history'),toplayers:()=>go('players'),player:d=>go('player',{id:d.id}),hl:d=>{V.hl=d.p;draw()},more:()=>{V.n=(V.n||60)+60;draw()},
   play:d=>go('play',{id:d.id}),show:d=>go('done',{id:d.id}),
   start(d){const l=Object.values(S.sessions).sort((a,b)=>b.start-a.start)[0];if(!pick.length&&l)pick=l.players.map(canon);go('start',{id:d.id})},
-  deck(d){const g=games().find(x=>x.id===V.id);if(!g)return;const o={...g};delete o.id;o.deck=Math.min(104,Math.max(3,(g.deck||52)+ +d.d));put('games',g.id,o);draw()},
-  sdeck(d){const s=S.sessions[V.id];if(!s||s.done||s.rounds.length)return draw();s.game.deck=Math.min(104,Math.max(3,(s.game.deck||52)+ +d.d));const c=curOf(s);if(c.cards>maxCards(s))c.cards=maxCards(s);put('sessions',V.id,s);draw()},
   pick(d){pick=pick.includes(d.id)?pick.filter(x=>x!==d.id):[...pick,d.id];draw()},
   begin(){begin(games().find(x=>x.id===V.id),pick)},
   again(){const s=S.sessions[V.id],g=games().find(x=>x.id===s.gid)||s.game;begin(g,s.players)},
@@ -596,13 +601,15 @@ const F={
     const id=V.id||uid(),g=clone(G);delete g.id;put('games',id,g);go('start',{id},true)}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a]?.(b.dataset)});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset?.deck){e.preventDefault();deckIn(e.target)}});
 document.addEventListener('submit',e=>{e.preventDefault();F[e.target.dataset.f]?.()});
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(d.pt){const s=S.sessions[V.id];curOf(s).pts[d.pt]=t.value===''?'':+t.value;if(!V.edit){dirty['sessions/'+V.id]=1;keep()}}
   else if(d.k&&G&&V.v==='edit'){G[d.k]=d.k==='high'||d.k==='hook'?t.value==='true':t.type==='number'?Math.max(0,Math.round(+t.value)||0):t.value;if(d.k==='type')draw()}
   else if(d.w){W[d.w]=t.value;draw()}});
 document.addEventListener('input',e=>{if(e.target.id==='pin'&&/^\d{4}$/.test(e.target.value))unlock()});
-document.addEventListener('change',e=>{if(e.target.id==='bfile'&&e.target.files[0])return restore(e.target.files[0]);if(e.target.dataset.pt&&!V.edit)put('sessions',V.id,S.sessions[V.id])});
+const deckIn=t=>{const n=+t.value;if(t.value!==''&&Number.isInteger(n)&&n>=3&&n<=104)return setDeck(t.dataset.deck,n);$('#deckerr').textContent='Geef 3 tot 104 kaarten.'};
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.deck)return deckIn(t);if(e.target.id==='bfile'&&e.target.files[0])return restore(e.target.files[0]);if(e.target.dataset.pt&&!V.edit)put('sessions',V.id,S.sessions[V.id])});
 
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({V,pick,G,W}));
