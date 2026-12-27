@@ -158,7 +158,7 @@ function follow(){
 }
 
 /* ---------- opslag: lokaal eerst, daarna naar de gedeelde databank ---------- */
-const MADE={bid:'Slagen voorspellen',points:'Punten invullen',tap:'Namen aantikken'},TYPES={...MADE,wiez:'4 spelers',king:'4 spelers'};
+const MADE={bid:'Slagen voorspellen',points:'Punten invullen',tap:'Namen aantikken'},TYPES={...MADE,wiez:'4 of 5 spelers',king:'4 spelers'};
 const KEY='drankspellen-v1', COLS=['players','games','sessions'];
 /* S = wat je ziet, B = laatst bevestigde versie (tekst). Het verschil tussen beide is wat nog weg moet. */
 let S={players:{},games:{},sessions:{}}, B={}, dirty={}, db=null, busy=false, flying='', retry=0, sync='wait', stale=false;
@@ -193,7 +193,7 @@ function tidy(g){
 }
 function tidyRound(r){
   if(!obj(r))return{bids:{},tricks:{},pts:{},tap:{}};if('cards' in r&&!isNum(r.cards))r.cards=1;
-  if('c' in r&&!WZC[r.c])delete r.c;if('k' in r&&!KGC[r.k])delete r.k;if('t' in r&&!isNum(r.t))delete r.t;
+  if('c' in r&&!WZC[r.c])delete r.c;if('k' in r&&!KGC[r.k])delete r.k;if('t' in r&&!isNum(r.t))delete r.t;if('out' in r&&typeof r.out!=='string')delete r.out;
   for(const k of ['who','ok'])if(k in r&&!obj(r[k]))r[k]={};
   for(const k of ['bids','tricks','pts','n'])if(k in r){if(!obj(r[k]))r[k]={};for(const p in r[k])if(!isNum(r[k][p])&&!(k==='pts'&&r[k][p]===''))delete r[k][p]}
   if('tap' in r&&!obj(r.tap))r.tap={};return r;
@@ -259,22 +259,24 @@ document.addEventListener('visibilitychange',()=>{flush();awake();if(!document.h
 
 /* ---------- spellen en puntentelling ---------- */
 const CP={id:'cp',name:'Chinees poepen',type:'bid',unit:'punten',high:true,ok:5,okPer:1,bad:5,badPer:1,deal:'updown',deck:52,max:0,target:0,color:'#b3122d'};
-/* ---------- wiezen en kingen: altijd 4 spelers, 13 slagen per ronde ---------- */
+/* ---------- wiezen en kingen: 4 spelers per ronde, 13 slagen; bij wiezen met 5 slaat er elke ronde iemand over (r.out) ---------- */
 const WZ={id:'wz',name:'Wiezen',type:'wiez',unit:'punten',high:true,target:0,color:'#0b6b4a',v:{vm:2,tr:2,al:3,ab:5,mi:7,om:14,ss:25,x:1}};
 const KG={id:'kg',name:'Kingen',type:'king',unit:'punten',high:true,target:0,color:'#c2410c',v:{sl:4,ha:4,hb:6,da:12,hk:40,ls:10,tf:5}};
 const BUILT={cp:CP,wz:WZ,kg:KG}, KGN=Object.values(KGC).reduce((a,x)=>a+(x.times||1),0);
 const four=g=>g.type==='wiez'||g.type==='king';
+const fits=(g,n)=>n===4||(n===5&&g.type==='wiez');
+const wzIn=(s,r)=>s.players.length>4?s.players.filter(p=>p!==r.out):s.players;
 const val=(g,k)=>isNum(g.v?.[k])?g.v[k]:(g.type==='wiez'?WZ:KG).v[k];
 /* wiezen: wat de spelers winnen, verliezen de tegenspelers samen; alles samen is altijd 0 */
 function wzPts(s,r){
-  const P=s.players,x=WZC[r.c],o=Object.fromEntries(P.map(p=>[p,0]));if(!x)return o;const who=P.filter(p=>r.who?.[p]);
+  const P=wzIn(s,r),x=WZC[r.c],o=Object.fromEntries(s.players.map(p=>[p,0]));if(!x)return o;const who=P.filter(p=>r.who?.[p]);
   if(x.multi){for(const m of who){if(typeof r.ok?.[m]!=='boolean')continue;const y=r.ok[m]?val(s.game,r.c):-val(s.game,r.c);for(const p of P)o[p]+=p===m?3*y:-y}return o}
   if(who.length!==x.k||!isNum(r.t))return o;
   const b=val(s.game,r.c),e=x.x?val(s.game,'x'):0;let y=r.t>=x.need?b+e*(r.t-x.need):-(b+e*(x.need-r.t));if(x.k===2&&r.t===13)y*=2;
   for(const p of P)o[p]=who.includes(p)?y*(4-x.k)/x.k:-y;return o;
 }
 function wzErr(s,c){
-  const x=WZC[c.c];if(!x)return 'Kies wat er gespeeld wordt';const w=s.players.filter(p=>c.who?.[p]);
+  const x=WZC[c.c];if(!x)return 'Kies wat er gespeeld wordt';const w=wzIn(s,c).filter(p=>c.who?.[p]);
   if(x.multi)return !w.length?'Kies wie miserie speelt':w.some(p=>typeof c.ok?.[p]!=='boolean')?'Gelukt of mislukt?':'';
   if(w.length!==x.k)return x.k===2?'Kies 2 spelers':'Kies 1 speler';return isNum(c.t)?'':'Hoeveel slagen?';
 }
@@ -336,7 +338,7 @@ function nextCards(s){
 const canTurn=(s,c)=>s.game.deal==='updown'&&c.idx==null&&s.down==null&&s.rounds.length>0&&!falling(s)&&c.cards<maxCards(s);
 /* is er in deze ronde nog niets gezegd, dan daalt ze meteen; anders pas de volgende */
 const turnAt=(s,c)=>{const l=s.rounds.at(-1).cards,now=l>1&&c.phase==='bid'&&!Object.keys(c.bids).length;return{now,at:s.rounds.length+(now?0:1),n:now?l-1:c.cards-1}};
-const fresh=s=>s.game.type==='wiez'?{who:{},ok:{}}:s.game.type==='king'?{n:{}}:s.game.type==='bid'?{phase:'bid',cards:nextCards(s),bids:{},tricks:{}}:s.game.type==='points'?{pts:{}}:{tap:{}};
+const fresh=s=>s.game.type==='wiez'?{who:{},ok:{},...(s.players.length>4?{out:s.players[s.rounds.length%s.players.length]}:{})}:s.game.type==='king'?{n:{}}:s.game.type==='bid'?{phase:'bid',cards:nextCards(s),bids:{},tricks:{}}:s.game.type==='points'?{pts:{}}:{tap:{}};
 /* elke ronde heeft een eigen vak, zodat een late tik van een andere gsm nooit in de volgende ronde belandt */
 /* fase en kaarten komen als standaardwaarde mee zonder verstuurd te worden: anders zet een trage gsm de fase terug */
 function curOf(s){
@@ -414,11 +416,11 @@ start(){
   const g=games().find(x=>x.id===V.id);if(!g)return VIEW.home();
   const all=people().sort((a,b)=>b.t-a.t||a.name.localeCompare(b.name)),on=new Set(all.map(x=>x.id));
   pick=[...new Set(pick.map(canon))].filter(p=>on.has(p));
-  const n=pick.length,full=g.type==='bid'&&n>1&&cap(g,n)<1,few=four(g)?n!==4:n<2||full;
+  const n=pick.length,full=g.type==='bid'&&n>1&&cap(g,n)<1,few=four(g)?!fits(g,n):n<2||full;
   return top_(g.name,'home')+`<div class="card"><h2>Wie doet mee?</h2><p class="soft">${all.length?'Tik aan in zitvolgorde.':'Voeg de spelers toe in zitvolgorde.'}</p>
   ${all.length?`<div class="wrap">${all.map(({id,name})=>{const i=pick.indexOf(id);return `<button class="pick ${i>=0?'on':''}" data-a="pick" data-id="${esc(id)}" aria-pressed="${i>=0}">${i>=0?`<span class="av">${i+1}</span>`:av(id)}${esc(name)}</button>`}).join('')}</div>`:''}
   <form class="row" data-f="addplayer"><input id="pname" class="g" maxlength="20" placeholder="Nieuwe speler" aria-label="Naam van een speler" autocomplete="off"><button class="b lite">Toevoegen</button></form><p class="soft down" id="perr" role="alert"></p>${g.type==='bid'?deckRow(g.deck||52,'deck'):''}${g.type==='bid'&&n>1?full?err(`Te weinig kaarten voor ${n} spelers.`):`<p class="info">${capWhy(g,n)}${g.deal==='updown'?` ${pl(2*Math.max(1,Math.min(g.max||99,cap(g,n)))-1,'ronde','rondes')}.`:''}</p>`:''}</div>
-  <button class="b sun wide" data-a="begin" ${few?'disabled':''}>${four(g)&&n!==4?`Kies 4 spelers${n?` (nu ${n})`:''}`:pick.length<2?'Kies minstens 2 spelers':`Start (${pick.length} spelers)`}</button>
+  <button class="b sun wide" data-a="begin" ${few?'disabled':''}>${four(g)&&!fits(g,n)?`Kies 4 ${g.type==='wiez'?'of 5 ':''}spelers${n?` (nu ${n})`:''}`:pick.length<2?'Kies minstens 2 spelers':`Start (${pick.length} spelers)`}</button>
   <div class="card"><h2>Regels</h2>${rules(g)}<div class="wrap"><button class="b lite" data-a="editgame" data-id="${esc(g.id)}">Aanpassen</button></div></div>`},
 
 edit(){
@@ -480,7 +482,7 @@ player(){
 function rules(g){
   const u=esc(g.unit),end=g.target?`<p>Stopt bij ${g.target} ${u}.</p>`:'';
   const per=(n,x,t)=>sg(n)+(x?`, ${sg(x)} per ${t}`:'');
-  if(g.type==='wiez')return `<ul><li>4 spelers, 13 slagen per ronde.</li><li>Kies het spel en wie speelt.</li><li>Wat de spelers winnen, verliezen de anderen.</li></ul>${Object.entries(WZC).map(([k,x])=>`<div class="row"><span class="g">${x.n}${x.need?` <span class="soft">(${x.need})</span>`:''}</span><b>${val(g,k)}${x.x&&val(g,'x')?`, +${val(g,'x')} per slag extra`:''}</b></div>`).join('')}<p class="soft">Mislukt: evenveel eraf${val(g,'x')?`, bij vragen, troel en alleen ${val(g,'x')} per slag te weinig extra`:''}. Alleen spelen telt tegen elke tegenspeler. Alle 13 slagen samen: dubbel.</p>${end}`;
+  if(g.type==='wiez')return `<ul><li>4 spelers, 13 slagen per ronde.</li><li>Met 5: de deler slaat over, elke ronde iemand anders.</li><li>Kies het spel en wie speelt.</li><li>Wat de spelers winnen, verliezen de anderen.</li></ul>${Object.entries(WZC).map(([k,x])=>`<div class="row"><span class="g">${x.n}${x.need?` <span class="soft">(${x.need})</span>`:''}</span><b>${val(g,k)}${x.x&&val(g,'x')?`, +${val(g,'x')} per slag extra`:''}</b></div>`).join('')}<p class="soft">Mislukt: evenveel eraf${val(g,'x')?`, bij vragen, troel en alleen ${val(g,'x')} per slag te weinig extra`:''}. Alleen spelen telt tegen elke tegenspeler. Alle 13 slagen samen: dubbel.</p>${end}`;
   if(g.type==='king')return `<ul><li>4 spelers, ${KGN} rondes.</li><li>Om de beurt kiest iemand een spel.</li><li>Elk minspel 1 keer, troef 4 keer.</li></ul>${Object.entries(KGC).map(([k,x])=>`<div class="row"><span class="g">${x.n}</span><b class="${x.plus?'up':'down'}">${x.plus?'+':'−'}${val(g,k)} per ${x.u[0]}</b></div>`).join('')}${end}`;
   if(g.type==='bid')return `<ul>${g.deal==='one'?'<li>Elke ronde 1 kaart.</li>':`<li>Ronde 1: 1 kaart, niet kijken.</li><li>Elke ronde 1 kaart meer${g.deal==='updown'?' tot het maximum, dan terug naar 1':''}.</li>`}<li>Zeg hoeveel slagen je haalt.</li>${g.hook===false?'':'<li>De slagen mogen nooit uitkomen: bij 3 kaarten samen geen 3 zeggen.</li>'}</ul>
   <div class="row"><span class="g">Juist</span><b class="up">${per(g.ok,g.okPer,'slag')}</b></div><div class="row"><span class="g">Fout</span><b class="down">${per(-g.bad,-g.badPer,'slag ernaast')}</b></div>${end}`;
@@ -514,8 +516,8 @@ bid(s,c,no){
   ${bad?err(bad):''}<button class="b sun wide" data-a="save" ${ok?'':'disabled'}>${ok?'Opslaan':no1?'Ga terug en pas aan':left>0?`Nog ${pl(left,'slag','slagen')}`:left<0?`${pl(-left,'slag','slagen')} te veel`:'Vul iedereen in'}</button>
   <button class="b lite" data-a="tobid">Terug</button>`},
 wiez(s,c,no){
-  const P=s.players,x=WZC[c.c],who=P.filter(p=>c.who[p]),e=wzErr(s,c),pts=wzPts(s,c);
-  return `<p class="soft">${esc(nm(P[(no-1)%4],s))} deelt.</p><h3>Wat wordt er gespeeld?</h3><div class="wrap">${Object.entries(WZC).map(([k,y])=>`<button class="pick txt ${c.c===k?'on':''}" data-a="wc" data-k="${k}" aria-pressed="${c.c===k}">${y.n}</button>`).join('')}</div>
+  const A5=s.players,five=A5.length>4,P=wzIn(s,c),x=WZC[c.c],who=P.filter(p=>c.who[p]),e=wzErr(s,c),pts=wzPts(s,c);
+  return `<p class="soft">${esc(nm(A5[(no-1)%A5.length],s))} deelt.</p>${five?`<h3>Wie slaat over?</h3><div class="wrap">${A5.map(p=>`<button class="pick ${c.out===p?'on':''}" data-a="wo" data-p="${esc(p)}" aria-pressed="${c.out===p}">${av(p,s)}${esc(nm(p,s))}</button>`).join('')}</div>`:''}<h3>Wat wordt er gespeeld?</h3><div class="wrap">${Object.entries(WZC).map(([k,y])=>`<button class="pick txt ${c.c===k?'on':''}" data-a="wc" data-k="${k}" aria-pressed="${c.c===k}">${y.n}</button>`).join('')}</div>
   ${x?`<h3>${x.multi?'Wie speelt miserie?':x.k===2?'Wie spelen samen?':'Wie speelt?'}</h3><div class="wrap">${P.map(p=>`<button class="pick ${c.who[p]?'on':''}" data-a="ww" data-p="${esc(p)}" aria-pressed="${!!c.who[p]}">${av(p,s)}${esc(nm(p,s))}</button>`).join('')}</div>
   ${x.multi?who.map(p=>`<div class="row mt"><b class="g">${esc(nm(p,s))}</b><button class="hit ${c.ok[p]===true?'on':''}" data-a="wm" data-p="${esc(p)}" data-n="1" aria-pressed="${c.ok[p]===true}">Gelukt</button><button class="miss ${c.ok[p]===false?'on':''}" data-a="wm" data-p="${esc(p)}" data-n="0" aria-pressed="${c.ok[p]===false}">Mislukt</button></div>`).join('')
   :who.length===x.k?`<h3>Hoeveel slagen${x.k===2?' samen':''}? <span class="soft">${x.need} nodig</span></h3><div class="chips">${Array.from({length:14},(_,i)=>`<button data-a="wt" data-n="${i}" class="${c.t===i?'on':''}" aria-pressed="${c.t===i}">${i}</button>`).join('')}</div>`:''}`:''}
@@ -551,7 +553,7 @@ function chart(){
 addEventListener('resize',()=>chart());
 function sheet(s,ed){
   if(!s.rounds.length)return '';const t={};
-  const rows=s.rounds.map((r,i)=>`<tr><th>${ed?`<button data-a="editround" data-i="${i}" aria-label="Ronde ${i+1} verbeteren">${i+1}</button>`:i+1}${s.game.type==='wiez'?`<small>${WZC[r.c]?.s||''}</small>`:s.game.type==='king'?`<small>${KGC[r.k]?.s||''}</small>`:''}</th>${s.players.map(p=>{const n=rs(s,r,p);t[p]=(t[p]||0)+n;return `<td><b>${num(t[p])}</b><small><span class="${cls(n)}">${sg(n)}</span>${s.game.type==='bid'?` (${r.tricks[p]}/${r.bids[p]})`:''}</small></td>`}).join('')}</tr>`).reverse().join('');
+  const rows=s.rounds.map((r,i)=>`<tr><th>${ed?`<button data-a="editround" data-i="${i}" aria-label="Ronde ${i+1} verbeteren">${i+1}</button>`:i+1}${s.game.type==='wiez'?`<small>${WZC[r.c]?.s||''}</small>`:s.game.type==='king'?`<small>${KGC[r.k]?.s||''}</small>`:''}</th>${s.players.map(p=>{const n=rs(s,r,p);t[p]=(t[p]||0)+n;return `<td><b>${num(t[p])}</b><small><span class="${cls(n)}">${r.out===p?'–':sg(n)}</span>${s.game.type==='bid'?` (${r.tricks[p]}/${r.bids[p]})`:''}</small></td>`}).join('')}</tr>`).reverse().join('');
   return `<section class="card"><h2>Scoreblad</h2><p class="soft">${s.game.type==='bid'?'(gehaald/gezegd)':''}${ed?' Fout? Tik op de ronde.':''}</p><div class="scroll" tabindex="0"><table><thead><tr><th>Ronde</th>${s.players.map(p=>`<th>${esc(nm(p,s))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 
@@ -621,6 +623,7 @@ const A={
   tricks(){cur((c,s)=>{if(!bidErr(s,c))c.phase='tricks'});scrollTo(0,0)},tobid(){cur(c=>{c.phase='bid'})},
   wc:d=>cur(c=>{c.c=d.k;c.ok={};const x=WZC[d.k];if(!x.multi&&Object.keys(c.who).length>x.k)c.who={}}),
   ww:d=>cur(c=>{const x=WZC[c.c];if(c.who[d.p]){delete c.who[d.p];delete c.ok[d.p];return}if(x&&!x.multi){const n=Object.keys(c.who).length;if(x.k===1)c.who={};else if(n>=x.k)return}c.who[d.p]=1}),
+  wo:d=>cur(c=>{c.out=d.p;delete c.who[d.p];delete c.ok[d.p]}),
   wt:d=>cur(c=>{c.t=+d.n}),wm:d=>cur(c=>{c.ok[d.p]=d.n==='1'}),
   kk:d=>cur(c=>{if(c.k!==d.k){c.k=d.k;c.n={}}}),kn:d=>cur(c=>{c.n[d.p]=+d.n}),
   tapp:d=>cur(c=>{c.tap[d.p]=!c.tap[d.p]}),
@@ -629,7 +632,7 @@ const A={
     if(s.game.type==='bid'&&(bidErr(s,c)||trickErr(s,c)||!s.players.every(p=>c.tricks[p]!=null)))return draw();
     if(s.game.type==='wiez'?wzErr(s,c):s.game.type==='king'?kgErr(s,c):false)return draw();
     if(s.game.type==='points'&&!Object.values(c.pts).some(v=>v!=='')){$('#rerr').innerHTML=err('Vul een score in.');return}
-    const r=clone(c);delete r.idx;delete r.phase;if(s.game.type==='bid')r.cards=c.cards;
+    const r=clone(c);delete r.idx;delete r.phase;if(s.game.type==='bid')r.cards=c.cards;if(c.out)r.out=c.out;
     if(V.edit){s.rounds[V.edit.idx]=r;V.edit=null}else{s.rounds.push(r);s.live={}}
     put('sessions',V.id,s);draw();scrollTo(0,0)},
   editround(d){const s=S.sessions[V.id];V.edit={...clone(s.rounds[d.i]),idx:+d.i};const f=fresh(s);for(const k in f)if(obj(f[k]))V.edit[k]??={};if(s.game.type==='bid')V.edit.phase='tricks';draw();scrollTo(0,0)},
