@@ -80,11 +80,22 @@ td button{background:none;min-height:40px;text-decoration:underline;font-weight:
 .bar>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar div{display:flex;align-items:center;gap:8px}.bar i{height:24px;border-radius:6px;background:currentColor;min-width:4px}
 .podium{text-align:center;padding:24px 16px;background:var(--sun)}.podium h1{font-size:38px;overflow-wrap:anywhere}
+/* klassement: .seg = wat je vergelijkt, .fil = welk spel, .steps = podium, .rest = de anderen */
+.seg{display:flex;gap:4px;background:var(--deep);border-radius:14px;padding:4px}.seg button{flex:1;background:none;color:#fff;border-radius:10px;padding:0 4px;font-size:14px;font-weight:500}.seg button.on{background:var(--sun);color:var(--ink);font-weight:700}
+.fil{display:flex;flex-wrap:wrap;gap:6px}.fil button{background:var(--deep);color:#fff;border-radius:22px;padding:4px 12px;font-size:14px;font-weight:500;overflow-wrap:anywhere}.fil button.on{background:#fff;color:var(--ink);font-weight:700}
+.steps{display:flex;justify-content:center;align-items:flex-end;gap:8px}.pod{flex:0 1 calc((100% - 16px)/3);container-type:inline-size;text-align:center;--h:64px}.pod:nth-child(1){order:2}.pod:nth-child(2){order:1}.pod:nth-child(3){order:3}
+.pod::after{content:"";display:block;height:var(--h);margin-top:8px;background:var(--deep);border-radius:10px 10px 0 0}.pod.p2{--h:112px}.pod.p1{--h:158px}
+.pod>div{background:#fff;color:var(--ink);border-radius:14px;padding:10px 6px 14px;display:grid;gap:4px;justify-items:center}.pod.p1>div{background:var(--sun)}.pod.p1 .soft{color:var(--ink)}
+.pod .no{justify-self:start;padding-left:4px;display:flex;align-items:center;gap:4px;font:400 20px/1 var(--disp)}.pod .no svg{width:15px;height:15px}
+.pod .av{width:52px;height:52px;font-size:23px}.pod.p1 .av{width:68px;height:68px;font-size:30px}
+.pod .nm{max-width:100%;margin-top:4px;font-weight:700;font-size:17px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pod .soft{font-size:13px;line-height:1.3}
+.pod .v{font:400 min(38px,calc(110cqi/var(--n)))/1 var(--disp);white-space:nowrap}.pod.p1 .v{font-size:min(52px,calc(110cqi/var(--n)))}
+.rest{background:#fff;color:var(--ink);border-radius:0 0 18px 18px;padding:4px 16px}.rest.solo{border-radius:18px}.rest .row{min-height:54px}.rest .g{font-weight:500}.rest .row+.row{border-top:1px solid var(--line)}.rest .no{width:22px;font-weight:700}.rest .v{font:400 22px/1 var(--disp);min-width:26px;text-align:right}
 dialog{border:0;border-radius:20px;padding:22px;max-width:min(380px,calc(100vw - 32px));color:var(--ink)}dialog::backdrop{background:#22070dbb}
 dialog .wrap{margin-top:18px;justify-content:flex-end}
 nav{position:fixed;inset:auto 0 0;background:var(--ink);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:4px;z-index:5}
 nav[hidden]{display:none}
-nav button{flex:1;max-width:160px;background:none;color:#f3d9de;border-radius:12px;font-size:14px;font-weight:500;min-height:54px;display:grid;place-items:center;gap:2px;padding:4px}
+nav button{flex:1;max-width:160px;background:none;color:#f3d9de;border-radius:12px;font-size:min(14px,3.6vw);font-weight:500;min-height:54px;display:grid;place-items:center;gap:2px;padding:4px 0}
 nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 nav button.on{background:var(--sun);color:var(--ink);font-weight:700}
 .note{font-size:14px;color:#ffe3e8;text-align:center}
@@ -350,7 +361,7 @@ function curOf(s){
 const open=()=>Object.entries(S.sessions).filter(([,s])=>!s.done).sort((a,b)=>b[1].start-a[1].start);
 
 /* ---------- schermen ---------- */
-let V={v:'home'}, pick=[], G=null, W={who:'',game:''};
+let V={v:'home'}, pick=[], G=null, W={who:'',game:'',m:'w',kg:''};
 /* ST = de open schermen. level() brengt de browsergeschiedenis op dezelfde diepte, één stap tegelijk,
    zodat de terugknop van de gsm altijd precies één scherm teruggaat, ook na snel klikken */
 let ST=[V], at=0, wait=0;
@@ -371,8 +382,8 @@ addEventListener('popstate',e=>{
   at=e.state?.d||0;if(wait){clearTimeout(wait);wait=0;return level()}
   if(at>=ST.length-1)return level();
   if($('#dlg').open)$('#dlg').close();ST.length=at+1;V=ST[at];V.edit=null;draw();scrollTo(0,0)});
-const ICON={home:'<rect x="3" y="5" width="11" height="15" rx="2"/><path d="M14 4l6 2-4 14"/>',history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',players:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-9 16-9 16 0"/>'};
-const TAB={home:'Spelen',history:'Historiek',players:'Spelers'};
+const ICON={home:'<rect x="3" y="5" width="11" height="15" rx="2"/><path d="M14 4l6 2-4 14"/>',history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',rank:'<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3c0 4 2 6 4 6M17 6h4c0 4-2 6-4 6M12 15v5M8 20h8"/>',players:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-9 16-9 16 0"/>'};
+const TAB={home:'Spelen',history:'Historiek',rank:'Klassement',players:'Spelers'};
 /* scherm aan houden zolang er een spel openstaat */
 let lock=null,asking=false;
 async function awake(){
@@ -402,6 +413,7 @@ const art=`<svg viewBox="0 0 400 235" aria-hidden="true"><rect width="400" heigh
 const logo='<svg viewBox="0 0 184 150" role="img" aria-label="GG">'+[[51,79,-8,'#fff','#b3122d'],[133,79,8,'#fff','#22070d']].map(([x,y,a,f,c])=>`<g transform="translate(${x} ${y}) rotate(${a})"><rect x="-38" y="-57" width="82" height="122" rx="13" fill="#22070d" opacity=".3"/><rect x="-41" y="-61" width="82" height="122" rx="13" fill="${f}" stroke="#b3122d" stroke-width="4"/><text y="22" text-anchor="middle" font-family="Dela Gothic One,Arial Black,sans-serif" font-size="62" fill="${c}">G</text></g>`).join('')+'</svg>';
 const gate=()=>`<div class="gate">${logo}<h1>Goob Games</h1><form class="card" data-f="unlock"><label>Code<input id="pin" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="pinerr"></label><div id="pinerr"></div><button class="b sun wide">Binnen</button></form></div>`;
 
+const RANK={w:'Gewonnen',b:'Beste score',a:'Gemiddelde'}, RANKMIN=3;
 const VIEW={
 home(){
   const o=open(),[cp,...g]=games();
@@ -462,6 +474,26 @@ history(){
   return top_('Historiek')+(!all.length?`<div class="card"><p>Nog geen spellen.</p></div>`
   :`<div class="two"><label>Speler<select id="w_who" data-w="who">${opt('','Iedereen',W.who)}${P.map(x=>opt(x.id,x.name,W.who)).join('')}</select></label><label>Spel<select id="w_game" data-w="game">${opt('','Alle spellen',W.game)}${names.map(n=>opt(n,n,W.game)).join('')}</select></label></div>`
   +(l.length?gameList(l.slice(0,V.n||60)):'<div class="card"><p>Niets gevonden.</p></div>')+(l.length>(V.n||60)?'<button class="b line" data-a="more">Meer tonen</button>':''))+backupCard()},
+
+/* klassement: scores van verschillende spellen zijn niet te vergelijken, dus 'Alles' bestaat enkel voor gewonnen spellen */
+rank(){
+  const L=Object.values(S.sessions).filter(s=>s.done&&s.rounds.length&&ranking(s).every(x=>isNum(x.n))).sort((a,b)=>b.start-a.start),N={};
+  for(const s of L)(N[s.game.name]??={n:0,game:s.game}).n++; /* game = de regels van het laatst gespeelde */
+  const names=Object.keys(N).sort((a,b)=>N[b].n-N[a].n||a.localeCompare(b)),m=RANK[W.m]?W.m:'w';
+  if(!names.length)return top_('Klassement')+'<div class="card"><p>Nog geen spellen.</p></div>';
+  const g=names.includes(W.kg)?W.kg:m==='w'?'':names[0],hi=g&&!!N[g].game.high,up=m==='w'||hi,
+    T=stats(m==='w'?L:L.filter(s=>!!s.game.high===hi)); /* scores van voor 'Wie wint?' veranderde, tellen niet mee */
+  const R=people().map(({id,name})=>({id,name,a:g?T[id]?.g[g]:T[id]})).filter(x=>x.a&&(m!=='a'||x.a.n>=RANKMIN))
+    .map(({id,name,a})=>({id,name,n:a.n,w:a.w/a.n,v:m==='w'?a.w:m==='b'?up?a.hi:a.lo:+(a.t/a.n).toFixed(1)}))
+    .sort((a,b)=>(up?b.v-a.v:a.v-b.v)||(m==='w'?b.w-a.w:0)||a.name.localeCompare(b.name));
+  const no=x=>1+R.filter(y=>up?y.v>x.v:y.v<x.v).length,show=v=>num(m==='a'?v.toFixed(1):+v.toFixed(2)).replace('.',',');
+  const top3=R.slice(0,3).filter(x=>m!=='w'||x.v>0),rest=R.slice(top3.length),btn=(a,k,v,t,on)=>`<button data-a="${a}" data-${k}="${esc(v)}" class="${on?'on':''}" aria-pressed="${on}">${esc(t)}</button>`;
+  const note=[m!=='w'&&!up?'De minste wint.':'',m==='a'?`Telt vanaf ${RANKMIN} spellen.`:''].filter(Boolean).join(' ');
+  return top_('Klassement')+`<div class="seg" role="group" aria-label="Vergelijk op">${Object.entries(RANK).map(([k,t])=>btn('rankby','k',k,t,k===m)).join('')}</div>
+  <div class="fil" role="group" aria-label="Spel">${m==='w'?btn('rankgame','g','','Alles',!g):''}${names.map(n=>btn('rankgame','g',n,n,n===g)).join('')}</div>
+  ${R.length?`<div>${top3.length?`<div class="steps">${top3.map(x=>`<div class="pod p${no(x)}"><div><span class="no">${no(x)}<svg viewBox="-34 -34 68 70" aria-hidden="true">${heart('#b3122d')}</svg></span>${av(x.id)}<span class="nm">${esc(x.name)}</span><span class="v" style="--n:${show(x.v).length}">${show(x.v)}</span><span class="soft">${m==='b'?esc(N[g].game.unit):(m==='w'?'van ':'')+pl(x.n,'spel','spellen')}</span></div></div>`).join('')}</div>`:''}
+  ${rest.length?`<div class="rest ${top3.length<3?'solo':''}">${rest.map(x=>`<div class="row"><span class="no">${no(x)}.</span>${av(x.id)}<span class="g">${esc(x.name)}</span>${m==='b'?'':`<span class="soft">${m==='w'?'van '+x.n:pl(x.n,'spel','spellen')}</span>`}<span class="v">${show(x.v)}</span></div>`).join('')}</div>`:''}</div>`
+  :`<div class="card"><p>${m==='a'?`Nog niemand speelde dit ${RANKMIN} keer.`:'Nog geen spellen.'}</p></div>`}${note?`<p class="note">${note}</p>`:''}`},
 
 players(){
   const l=people().sort((a,b)=>b.w-a.w||a.name.localeCompare(b.name));
@@ -577,7 +609,7 @@ function gameList(l){let d='';return l.map(([id,s])=>{const n=day(s.start-6*36e5
 function stats(L){
   const T={},q=p=>T[p]??={n:0,w:0,bids:0,hit:0,over:0,under:0,best:null,worst:null,g:{},beat:{},lost:{}};
   for(const s of L){const rk=ranking(s),w=winners(s);
-    for(const {p,n} of rk){const a=q(canon(p)),g=a.g[s.game.name]??={n:0,w:0};a.n++;g.n++;if(w.includes(p)){a.w++;g.w++}
+    for(const {p,n} of rk){const a=q(canon(p)),g=a.g[s.game.name]??={n:0,w:0,t:0,lo:n,hi:n};a.n++;g.n++;g.t+=n;g.lo=Math.min(g.lo,n);g.hi=Math.max(g.hi,n);if(w.includes(p)){a.w++;g.w++}
       for(const o of rk)if(o.p!==p&&o.n!==n){const m=(o.n>n)===s.game.high?a.lost:a.beat,k=canon(o.p);m[k]=(m[k]||0)+1}
       if(s.game.type==='bid'){if(!a.best||n>a.best.n)a.best={n};
         for(const r of s.rounds){const b=r.bids[p],t=r.tricks[p],x=bidScore(s.game,b,t);a.bids++;if(b===t)a.hit++;else if(b>t)a.over+=b-t;else a.under+=t-b;if(!a.worst||x<a.worst.n)a.worst={n:x,b,t}}}}}
@@ -602,6 +634,7 @@ function setDeck(a,n){
 }
 const A={
   tab:d=>go(d.k),home:()=>go('home'),tabhist:()=>ST.at(-2)?.v==='player'?go('player',{id:ST.at(-2).id}):go('history'),toplayers:()=>go('players'),player:d=>go('player',{id:d.id}),hl:d=>{V.hl=d.p;draw()},more:()=>{V.n=(V.n||60)+60;draw()},
+  rankby:d=>{W.m=d.k;draw()},rankgame:d=>{W.kg=d.g;draw()},
   play:d=>go('play',{id:d.id}),show:d=>go('done',{id:d.id}),
   start(d){const l=Object.values(S.sessions).sort((a,b)=>b.start-a.start)[0];if(!pick.length&&l)pick=l.players.map(canon);go('start',{id:d.id})},
   pick(d){pick=pick.includes(d.id)?pick.filter(x=>x!==d.id):[...pick,d.id];draw()},
