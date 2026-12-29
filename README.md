@@ -12,6 +12,8 @@ npm start     # http://127.0.0.1:8080 (index.html dubbelklikken werkt niet: modu
 npm test
 ```
 
+GitHub draait `npm test` ook bij elke push (`.github/workflows/test.yml`).
+
 **Let op:** ook lokaal werk je na het ingeven van de code met de echte, gedeelde scores.
 
 ## Waar staat wat
