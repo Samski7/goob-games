@@ -4,21 +4,37 @@ import { ranking, roundScore } from '../games/index.js';
 import { $, esc } from '../lib/dom.js';
 import { num } from '../lib/format.js';
 import { clamp } from '../lib/objects.js';
-import { playerToggle } from './components.js';
+import { on } from './components.js';
 import { currentSession } from './current-round.js';
 import { ui } from './state.js';
 
-const HEIGHT = 220, LEFT = 38, RIGHT = 44, TOP = 12, BOTTOM = 26;
+const HEIGHT = 240, LEFT = 38, RIGHT = 44, TOP = 12, BOTTOM = 26;
 const MIN_LABEL_WIDTH = 34;
 
-const highlighted = s => (s.players.includes(ui.view.highlight) ? ui.view.highlight : ranking(s)[0].p);
+/* Vaste volgorde, gekozen om ook bij kleurenblindheid uit elkaar te houden. Vanaf de negende speler
+   beginnen de kleuren opnieuw, met een streepjeslijn. */
+const LINE_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+
+/** Kleur en soort lijn hangen aan de plaats aan tafel, niet aan de stand: ze blijven het hele spel dezelfde. */
+function lineStyle(s, p) {
+  const seat = s.players.indexOf(p);
+  return `stroke="${LINE_COLORS[seat % LINE_COLORS.length]}" ${seat < LINE_COLORS.length ? '' : 'stroke-dasharray="2 6"'}`;
+}
+const swatch = (s, p) =>
+  `<svg class="key" width="22" height="12" aria-hidden="true"><line x1="3" x2="19" y1="6" y2="6" stroke-width="5" stroke-linecap="round" ${lineStyle(s, p)}/></svg>`;
+
+/** Wie in de legende is aangetikt, of niemand. */
+const highlighted = s => (s.players.includes(ui.view.highlight) ? ui.view.highlight : null);
 
 export function chartCard(s) {
   if (s.rounds.length < 2) return '';
   const current = highlighted(s);
+  const key = ({ p, n }) => `<button class="${on(p === current)}" data-a="highlight" data-p="${esc(p)}" aria-pressed="${p === current}">
+    ${swatch(s, p)}<span>${esc(nameOf(p, s))}</span><b>${num(n)}</b></button>`;
   return `<section class="card"><h2>Stand per ronde</h2>
-    <div class="wrap">${s.players.map(p => playerToggle('highlight', p, s, p === current)).join('')}</div>
-    <div id="chart"></div></section>`;
+    <div id="chart"></div>
+    <div class="legend" role="group" aria-label="Legende">${ranking(s).map(key).join('')}</div>
+    <p class="soft">Tik op een naam om die lijn te volgen.</p></section>`;
 }
 
 /** Mooie stapgrootte voor een as van low tot high. */
@@ -55,14 +71,18 @@ export function drawChart() {
     grid += `<text x="${x(i)}" y="${HEIGHT - 6}" text-anchor="middle">${i}</text>`;
   }
 
-  const line = p => `<polyline points="${totals[p].map((v, i) => `${x(i)},${y(v)}`).join(' ')}" fill="none"
-    stroke-linejoin="round" stroke-linecap="round" stroke="${p === current ? '#b3122d' : '#a58d93'}" stroke-width="${p === current ? 3.5 : 2}"/>`;
-  const end = totals[current][rounds];
+  /* wie gelijk staat, krijgt een lijn net naast die van de ander in plaats van eronder */
+  const middle = (s.players.length - 1) / 2, gap = Math.min(2.5, 9 / s.players.length);
+  const lane = p => (s.players.indexOf(p) - middle) * gap;
+  const line = p => `<polyline points="${totals[p].map((v, i) => `${x(i)},${y(v) + lane(p)}`).join(' ')}" fill="none"
+    stroke-linejoin="round" stroke-linecap="round" ${lineStyle(s, p)} stroke-width="${p === current ? 4.5 : 2.5}"
+    opacity="${current && p !== current ? 0.3 : 1}"/>`;
+  const endLabel = current
+    ? `<text class="v" x="${x(rounds) + 9}" y="${y(totals[current][rounds]) + lane(current) + 5}">${num(totals[current][rounds])}</text>`
+    : '';
 
-  el.innerHTML = `<svg width="${width}" height="${HEIGHT}" role="img" aria-label="Stand per ronde, ${esc(nameOf(current, s))} opgelicht. Alle cijfers staan in het scoreblad.">
-    ${grid}${s.players.filter(p => p !== current).map(line).join('')}${line(current)}
-    <circle cx="${x(rounds)}" cy="${y(end)}" r="5" fill="#b3122d" stroke="#fff" stroke-width="2"/>
-    <text class="v" x="${x(rounds) + 9}" y="${y(end) + 5}">${num(end)}</text>
+  el.innerHTML = `<svg width="${width}" height="${HEIGHT}" role="img" aria-label="Stand per ronde, één lijn per speler. Alle cijfers staan in het scoreblad.">
+    ${grid}${s.players.filter(p => p !== current).map(line).join('')}${current ? line(current) : ''}${endLabel}
     <line id="cross" y1="${TOP}" y2="${HEIGHT - BOTTOM}" stroke="#22070d" hidden/></svg><div id="tip" hidden></div>`;
 
   const svg = el.firstChild, cross = $('#cross'), tip = $('#tip');
@@ -75,7 +95,7 @@ export function drawChart() {
     tip.hidden = false;
     const best = (p, q) => (s.game.high ? totals[q][i] - totals[p][i] : totals[p][i] - totals[q][i]);
     tip.innerHTML = `<b>Ronde ${i}</b>` + [...s.players].sort(best).map(p =>
-      `<div class="${p === current ? 'h' : ''}"><span>${esc(nameOf(p, s))}</span><span>${num(totals[p][i])}</span></div>`).join('');
+      `<div class="${p === current ? 'h' : ''}"><span>${swatch(s, p)}${esc(nameOf(p, s))}</span><span>${num(totals[p][i])}</span></div>`).join('');
     tip.style.left = (x(i) > width / 2 ? Math.max(0, x(i) - tip.offsetWidth - 10) : x(i) + 10) + 'px';
   };
   svg.onpointerdown = show;

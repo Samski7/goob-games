@@ -77,7 +77,7 @@ const navigationActions = {
     else go('history');
   },
   highlight(d) {
-    ui.view.highlight = d.p;
+    ui.view.highlight = ui.view.highlight === d.p ? null : d.p;
     draw();
   },
   more() {
