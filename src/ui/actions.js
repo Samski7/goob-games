@@ -74,6 +74,9 @@ const navigationActions = {
   show: d => go('done', { id: d.id }),
   player: d => go('player', { id: d.id }),
   toplayers: () => go('players'),
+  history: () => go('history'),
+  /* ligt het klassement niet onder de historiek, dan komt het in de plaats */
+  torank: () => go('rank', {}, { replace: true }),
   tabhist() {
     const previous = previousView();
     if (previous?.name === 'player') go('player', { id: previous.id });

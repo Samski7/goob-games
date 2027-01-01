@@ -14,9 +14,11 @@ const METRICS = { won: 'Gewonnen', best: 'Beste score', average: 'Gemiddelde' };
 /** Vanaf zoveel spellen telt een gemiddelde mee. */
 const MIN_FOR_AVERAGE = 3;
 
+const heading = topBar('Klassement', '', '<button class="b line" data-a="history">Historiek</button>');
+
 export function leaderboard() {
   const sessions = sessionEntries(s => s.done && s.rounds.length && ranking(s).every(x => isNum(x.n))).map(([, s]) => s);
-  if (!sessions.length) return topBar('Klassement') + messageCard('Nog geen spellen.');
+  if (!sessions.length) return heading + messageCard('Nog geen spellen.');
 
   const games = playedGames(sessions), names = [...games.keys()];
   const metric = METRICS[ui.filter.metric] ? ui.filter.metric : 'won';
@@ -29,7 +31,7 @@ export function leaderboard() {
   if (metric === 'average') notes.push(`Telt vanaf ${MIN_FOR_AVERAGE} spellen.`);
   const nobody = metric === 'average' ? `Nog niemand speelde dit ${MIN_FOR_AVERAGE} keer.` : 'Nog geen spellen.';
 
-  return topBar('Klassement') + `<div class="seg" role="group" aria-label="Vergelijk op">
+  return heading + `<div class="seg" role="group" aria-label="Vergelijk op">
       ${Object.entries(METRICS).map(([k, text]) => choice('rankby', k, text, k === metric)).join('')}</div>
     <div class="fil" role="group" aria-label="Spel">${metric === 'won' ? choice('rankgame', '', 'Alles', !game) : ''}
       ${names.map(n => choice('rankgame', n, n, n === game)).join('')}</div>
