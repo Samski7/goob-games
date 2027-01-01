@@ -44,5 +44,6 @@ export const ICONS = {
   home: icon('<rect x="3" y="5" width="11" height="15" rx="2"/><path d="M14 4l6 2-4 14"/>'),
   history: icon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>'),
   rank: icon('<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3c0 4 2 6 4 6M17 6h4c0 4-2 6-4 6M12 15v5M8 20h8"/>'),
+  back: icon('<path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10"/>'),
   players: icon('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-9 16-9 16 0"/>'),
 };

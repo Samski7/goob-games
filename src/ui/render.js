@@ -18,7 +18,8 @@ export function draw() {
   const plain = !!ui.view.temp && !locked();
   document.body.classList.toggle('plain', plain);
   document.title = plain ? 'Games' : 'Goob Games';
-  $('#nav').hidden = locked() || plain;
+  $('meta[name="theme-color"]')?.setAttribute('content', plain ? '#3f4a59' : '#b3122d');
+  $('#nav').hidden = locked();
   if (locked()) {
     closeDialog();
     if (!$('#pin')) $('#app').innerHTML = gate();
@@ -26,7 +27,7 @@ export function draw() {
   }
   const { name } = ui.view, scroll = scrollY, focused = focusKey(document.activeElement);
   $('#app').innerHTML = (SCREENS[name] || SCREENS.home)();
-  $('#nav').innerHTML = navigation(TABS[name] ? name : PARENT_TAB[name] || 'home');
+  $('#nav').innerHTML = plain ? gamesNavigation : navigation(TABS[name] ? name : PARENT_TAB[name] || 'home');
   if (focused) {
     const again = [...document.querySelectorAll('[data-a],[id]')].find(el => focusKey(el) === focused);
     again?.focus({ preventScroll: true });
@@ -43,6 +44,10 @@ export function drawFromTop() {
 
 const navigation = current => Object.entries(TABS).map(([k, text]) =>
   `<button data-a="tab" data-k="${k}" class="${on(k === current)}" ${k === current ? 'aria-current="page"' : ''}>${ICONS[k]}${text}</button>`).join('');
+
+/* vanuit elk scherm van Games in één tik terug; een lopend spel blijft bewaard */
+const gamesNavigation = `<button data-a="home" class="on" aria-current="page">${ICONS.home}Games</button>
+  <button data-a="leavegames">${ICONS.back}Goob Games</button>`;
 
 /** Herkent hetzelfde element na het hertekenen. */
 function focusKey(el) {
