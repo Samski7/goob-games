@@ -18,7 +18,7 @@ export function draw() {
   const plain = !!ui.view.temp && !locked();
   document.body.classList.toggle('plain', plain);
   document.title = plain ? 'Games' : 'Goob Games';
-  $('meta[name="theme-color"]')?.setAttribute('content', plain ? '#3f4a59' : '#b3122d');
+  $('meta[name="theme-color"]')?.setAttribute('content', plain ? '#fdf1b8' : '#b3122d');
   $('#nav').hidden = locked();
   if (locked()) {
     closeDialog();

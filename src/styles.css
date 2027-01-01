@@ -904,29 +904,42 @@ nav button.on {
   display: none !important;
 }
 
-/* Games: zelfde vormgeving, rustige kleuren */
+/* Games: zelfde vormgeving in pastelgeel, dus met donkere tekst op de achtergrond */
 .plain {
-  --bg: #3f4a59;
-  --deep: #2b3440;
-  --ink: #1c222b;
-  --soft: #5b6573;
-  --line: #dde2e8;
-  --pink: #e3e8ee;
-  --sun: #cbd7e4;
+  --bg: #fdf1b8;
+  --deep: #fffae3;
+  --ink: #2e2714;
+  --soft: #6b6044;
+  --line: #eee4c0;
+  --pink: #faedb9;
+  --sun: #ffd95e;
+}
+.plain :is(#app, .back, .stand div, .b.line, .game.new, .note) {
+  color: var(--ink);
+}
+.plain .b.line {
+  box-shadow: inset 0 0 0 2px #2e271499;
+}
+.plain .game.new {
+  border-color: #2e271499;
+}
+.plain .game i {
+  background: var(--sun) !important;
+  color: var(--ink);
 }
 .plain :is(.pick, .chips button, .tap button, .pv, .info):not(.on, :disabled) {
-  background: #eef1f5;
+  background: #fdf6d9;
 }
 .plain .b:disabled {
-  background: #dfe4ea;
-  color: #5b6573;
+  background: #efe5c2;
+  color: #6b6044;
 }
 .plain :is(input, select) {
-  border-color: #b4bdc9;
+  border-color: #c9ba84;
 }
-.plain :is(.note, nav button:not(.on)) {
-  color: #e3e8ee;
+.plain nav button:not(.on) {
+  color: #fdf1b8;
 }
-.plain .game:not(.new) i {
-  background: var(--bg) !important;
+.plain :focus-visible {
+  outline-color: #8a6d00;
 }
