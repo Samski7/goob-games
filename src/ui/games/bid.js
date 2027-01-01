@@ -1,5 +1,5 @@
 import { nameOf } from '../../data/players.js';
-import { allFilled, bannedBid, bid as rules, bidScore, bidsMatch, canTurn, cardLimit, DECK, falling, highestRound, maxCards } from '../../games/bid.js';
+import { allFilled, bannedBid, bid as rules, bidScore, bidsMatch, canTurn, cardLimit, DECK, falling, highestRound, maxCards, turnOrder } from '../../games/bid.js';
 import { esc } from '../../lib/dom.js';
 import { joinNames, plural, signed } from '../../lib/format.js';
 import { sum } from '../../lib/objects.js';
@@ -20,7 +20,7 @@ function numberInput(action, p, max, value, { said, banned } = {}) {
 const signedPer = (n, extra, per) => signed(n) + (extra ? `, ${signed(extra)} per ${per}` : '');
 
 export const bid = {
-  entry: (s, c, no) => (c.phase === 'bid' ? biddingPhase(s, c, no) : tricksPhase(s, c)),
+  entry: (s, c, no) => (c.phase === 'bid' ? biddingPhase(s, c, no) : tricksPhase(s, c, no)),
   rules(g) {
     const steps = g.deal === 'one'
       ? '<li>Elke ronde 1 kaart.</li>'
@@ -36,8 +36,19 @@ export const bid = {
     ${selectField(g, 'deal', 'Kaarten per ronde', { updown: 'Omhoog en terug naar 1', up: 'Telkens 1 meer', one: 'Altijd 1' })}
     ${twoColumns(numberField(g, 'deck', 'Kaarten in boek', DECK.min), numberField(g, 'max', 'Hoogste ronde (0 = max.)'))}
     ${selectField(g, 'hook', 'Mogen de slagen uitkomen?', { true: 'Nee', false: 'Ja' })}`,
-  setup: (g, count) => deckField(g.deck, 'game') + (count > 1 ? roundsInfo(g, count) : ''),
+  setup: (g, players) => seating(players) + deckField(g.deck, 'game') + (players.length > 1 ? roundsInfo(g, players.length) : ''),
 };
+
+/* ---------- zitvolgorde ---------- */
+const roleOf = (p, order) => (p === order.at(-1) ? 'deelt' : p === order[0] ? 'begint' : '');
+
+/** De aangetikte spelers, met wie in ronde 1 begint en deelt. */
+function seating(players) {
+  if (!players.length) return '<p class="soft">Tik eerst de deler aan, dan de tafel rond.</p>';
+  const order = turnOrder(players, 1);
+  return `<div class="row"><h3 class="g">Tafelvolgorde</h3><button class="b lite" data-a="reseat">Opnieuw</button></div>
+    <div class="pv" style="margin:0">${players.map((p, i) => infoRow(`${i + 1}. ${esc(nameOf(p))}`, roleOf(p, order))).join('')}</div>`;
+}
 
 /* ---------- kaarten in het boek ---------- */
 /** scope: 'game' bewaart het aantal in het spel, 'session' enkel in dit lopende spel. */
@@ -58,12 +69,12 @@ function roundsInfo(g, count) {
 
 /* ---------- fase 1: zeggen ---------- */
 function biddingPhase(s, c, no) {
-  const P = s.players, first = P[(no - 1) % P.length], dealer = P[(no - 2 + P.length) % P.length];
+  const P = turnOrder(s.players, no), dealer = P.at(-1);
   const filled = allFilled(s, c.bids), match = bidsMatch(s, c), banned = bannedBid(s, c), total = sum(c.bids);
   const isNew = c.idx == null, previous = isNew && s.rounds.at(-1)?.cards;
 
   const player = p => {
-    const tag = p === first ? 'begint' : p === dealer ? 'deelt' : '', no = banned?.player === p ? banned.n : undefined;
+    const tag = roleOf(p, P), no = banned?.player === p ? banned.n : undefined;
     return `<div class="pl"><div class="row">${avatar(p, s)}<b class="g">${esc(nameOf(p, s))}</b>${tag ? `<span class="tag">${tag}</span>` : ''}</div>
       ${no == null ? '' : `<p class="info">${esc(nameOf(p, s))} mag geen <b>${no}</b> zeggen.</p>`}
       ${numberInput('bid', p, c.cards, c.bids[p], { banned: no })}</div>`;
@@ -103,7 +114,7 @@ function cardsRow(s, c) {
 }
 
 /* ---------- fase 2: halen ---------- */
-function tricksPhase(s, c) {
+function tricksPhase(s, c, no) {
   const left = c.cards - sum(c.tricks), match = bidsMatch(s, c), ready = rules.isComplete(s, c);
   const problem = match
     ? `Samen ${sum(c.bids)} gezegd bij ${plural(c.cards, 'kaart', 'kaarten')}. Dat mag niet uitkomen, ga terug.`
@@ -125,7 +136,7 @@ function tricksPhase(s, c) {
     : 'Vul iedereen in';
 
   return `<h3>Hoeveel slagen gehaald?</h3>
-    ${s.players.map(player).join('')}
+    ${turnOrder(s.players, no).map(player).join('')}
     ${problem ? errorBox(problem) : ''}${saveButton(ready, button)}
     <button class="b lite" data-a="tobid">Terug</button>`;
 }
