@@ -8,7 +8,7 @@ import { ui } from '../state.js';
 export const PAGE_SIZE = 60;
 
 export function history() {
-  return topBar('Historiek') + playedSessions() + (OWN_SITE ? backupCard : '');
+  return topBar('Historiek', 'torank') + playedSessions() + (OWN_SITE ? backupCard : '');
 }
 
 function playedSessions() {

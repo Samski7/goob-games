@@ -10,9 +10,9 @@ import { SCREENS } from './screens/index.js';
 import { ui } from './state.js';
 import { keepAwake } from './wake-lock.js';
 
-export const TABS = { home: 'Spelen', history: 'Historiek', rank: 'Klassement', players: 'Spelers' };
+export const TABS = { home: 'Spelen', rank: 'Klassement', players: 'Spelers' };
 /** Welk tabblad oplicht bij schermen die er zelf geen zijn; de rest hoort bij Spelen. */
-const PARENT_TAB = { done: 'history', player: 'players' };
+const PARENT_TAB = { history: 'rank', done: 'rank', player: 'players' };
 
 export function draw() {
   const plain = !!ui.view.temp && !locked();

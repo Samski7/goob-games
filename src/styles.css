@@ -85,6 +85,10 @@ h3 {
   flex: 1;
   overflow-wrap: anywhere;
 }
+/* Klassement moet ook op een smalle gsm naast de knop passen */
+.top h1:has(+ [data-a="history"]) {
+  font-size: min(32px, 7.2vw);
+}
 .card {
   background: var(--card);
   color: var(--ink);
