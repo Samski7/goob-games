@@ -112,6 +112,10 @@ const gameActions = {
     ui.picked = ui.picked.includes(d.id) ? ui.picked.filter(p => p !== d.id) : [...ui.picked, d.id];
     draw();
   },
+  reseat() {
+    ui.picked = [];
+    drawFromTop();
+  },
   begin: () => beginSession(gameById(ui.view.id), ui.picked),
   again() {
     const s = currentSession();

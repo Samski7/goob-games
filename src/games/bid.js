@@ -44,6 +44,13 @@ export function turnPlan(s, c) {
   return { now, at: s.rounds.length + (now ? 0 : 1), cards: (now ? previous : c.cards) - 1 };
 }
 
+/* ---------- beurtvolgorde ---------- */
+/** players in zitvolgorde → wie begint in ronde no eerst, dan de tafel rond, de deler laatst. De eerste speler deelt ronde 1, daarna telkens de volgende. */
+export function turnOrder(players, no) {
+  const first = no % players.length;
+  return [...players.slice(first), ...players.slice(0, first)];
+}
+
 /* ---------- regels voor het zeggen ---------- */
 export const allFilled = (s, values) => s.players.every(p => values[p] != null);
 

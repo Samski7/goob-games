@@ -27,7 +27,7 @@ export function start() {
       <p class="soft">${everyone.length ? 'Tik aan in zitvolgorde.' : 'Voeg de spelers toe in zitvolgorde.'}</p>
       ${everyone.length ? `<div class="wrap">${everyone.map(pickButton).join('')}</div>` : ''}
       ${addPlayerForm}<p class="soft down" id="perr" role="alert"></p>
-      ${setupFields(g, count)}</div>
+      ${setupFields(g, ui.picked)}</div>
     <button class="b sun wide" data-a="begin" ${ready ? '' : 'disabled'}>${beginText(type, count)}</button>
     <div class="card"><h2>Regels</h2>${rulesText(g)}
       <div class="wrap"><button class="b lite" data-a="editgame" data-id="${esc(g.id)}">Aanpassen</button></div></div>`;

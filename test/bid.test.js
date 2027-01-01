@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bannedBid, bid, bidsMatch, CHINEES_POEPEN, maxCards, turnPlan } from '../src/games/bid.js';
+import { bannedBid, bid, bidsMatch, CHINEES_POEPEN, maxCards, turnOrder, turnPlan } from '../src/games/bid.js';
 import { session } from './helpers.js';
 
 const game = { ...CHINEES_POEPEN, deck: 10 }; // 3 spelers: hoogstens 3 kaarten
@@ -32,6 +32,11 @@ test('de gezegde slagen mogen niet uitkomen', () => {
   assert.deepEqual(bannedBid(s, { cards: 3, bids: { a: 1, b: 1 } }), { player: 'c', n: 1 });
   const allowed = session({ ...game, hook: false }, players);
   assert.equal(bidsMatch(allowed, { cards: 3, bids: { a: 1, b: 1, c: 1 } }), false);
+});
+
+test('de eerste speler deelt ronde 1 en staat laatst, en dat schuift elke ronde één plaats op', () => {
+  assert.deepEqual([1, 2, 3, 4].map(no => turnOrder(players, no).join('')), ['bca', 'cab', 'abc', 'bca']);
+  assert.deepEqual(players, ['a', 'b', 'c']);
 });
 
 test('een ronde is pas klaar als alle slagen verdeeld zijn', () => {
