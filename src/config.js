@@ -21,6 +21,7 @@ export const STORAGE = {
   data: 'drankspellen-v1',
   accessKey: 'goobgame-sleutel',
   enlisted: 'goobgame-samen',
+  temporary: 'goobgame-tijdelijk',
 };
 
 export const COLLECTIONS = ['players', 'games', 'sessions'];

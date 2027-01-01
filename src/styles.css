@@ -903,3 +903,85 @@ nav button.on {
 [hidden] {
   display: none !important;
 }
+
+/* Games: bewust saai */
+.plain {
+  --bg: #fff;
+  --deep: #f0f0f0;
+  --ink: #222;
+  --soft: #666;
+  --line: #ddd;
+  --pink: #eee;
+  --sun: #ddd;
+  --good: #1a6b3c;
+  --bad: #a33;
+  --disp: system-ui, sans-serif;
+  font-family: system-ui, sans-serif;
+}
+.plain #app {
+  color: var(--ink);
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  gap: 12px;
+}
+.plain :is(h1, h2, .stand b, .step b) {
+  font-weight: 600;
+}
+.plain h1 {
+  font-size: 20px;
+}
+.plain h2 {
+  font-size: 17px;
+}
+.plain :is(.card, .b, .back, .info, .err, .pick, .chips button, .step button, .tap button, .hit, .miss, .tag, .pv,
+  .stand div, .legend button, input, select, dialog) {
+  border-radius: 4px;
+}
+.plain .card {
+  border: 1px solid var(--line);
+}
+.plain .card .who:first-child {
+  border-top: 0;
+}
+.plain :is(.pick, .chips button, .tap button, .pv, .info):not(.on, :disabled) {
+  background: #f3f3f3;
+}
+.plain .back {
+  color: var(--ink);
+}
+.plain .note {
+  color: var(--soft);
+}
+.plain .podium {
+  background: none;
+  padding: 16px;
+}
+.plain .b.line {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px #999;
+}
+.plain .b:disabled {
+  background: #eee;
+  color: #767676;
+}
+.plain :is(input, select) {
+  border-color: #bbb;
+}
+.plain .pick {
+  padding-left: 12px;
+}
+.plain .av {
+  display: none;
+}
+.plain .pick.on .av {
+  display: inline;
+  width: auto;
+  height: auto;
+  background: none !important;
+  color: inherit;
+}
+.plain .err {
+  bottom: 12px;
+}
+.plain :focus-visible {
+  outline-color: #555;
+}

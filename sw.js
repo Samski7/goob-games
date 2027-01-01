@@ -16,6 +16,7 @@ const FILES = [
   'src/data/players.js',
   'src/data/stats.js',
   'src/data/store.js',
+  'src/data/temporary.js',
   'src/games/bid.js',
   'src/games/index.js',
   'src/games/kingen.js',
@@ -47,6 +48,7 @@ const FILES = [
   'src/ui/render.js',
   'src/ui/scoresheet.js',
   'src/ui/screens/edit.js',
+  'src/ui/screens/games.js',
   'src/ui/screens/gate.js',
   'src/ui/screens/history.js',
   'src/ui/screens/home.js',
@@ -55,6 +57,7 @@ const FILES = [
   'src/ui/screens/players.js',
   'src/ui/screens/session.js',
   'src/ui/screens/start.js',
+  'src/ui/space.js',
   'src/ui/state.js',
   'src/ui/wake-lock.js',
 ];

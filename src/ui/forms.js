@@ -2,7 +2,7 @@
 import { COLORS } from '../config.js';
 import { openWithCode } from '../data/access.js';
 import { canon, cleanName, findByName, nameOf, people, playedIn, updatePlayer } from '../data/players.js';
-import { connect, data, put } from '../data/store.js';
+import { connect, data } from '../data/store.js';
 import { DECK } from '../games/bid.js';
 import { typeOf } from '../games/index.js';
 import { $ } from '../lib/dom.js';
@@ -11,6 +11,7 @@ import { errorBox } from './components.js';
 import { ask } from './dialog.js';
 import { go } from './navigation.js';
 import { draw, drawFromTop } from './render.js';
+import { space } from './space.js';
 import { ui } from './state.js';
 
 let checkingCode = false;
@@ -43,11 +44,12 @@ async function unlock() {
 function addplayer() {
   const name = cleanName($('#pname').value), starting = ui.view.name === 'start';
   if (!name) return;
-  let id = findByName(name), message = '';
+  const { data: own, put: save } = space();
+  let id = findByName(name, own.players), message = '';
   if (!id) {
     id = uid();
-    put('players', id, { name, color: COLORS[Object.keys(data.players).length % COLORS.length] });
-  } else if (people().some(x => x.id === id)) {
+    save('players', id, { name, color: COLORS[Object.keys(own.players).length % COLORS.length] });
+  } else if (ui.view.temp || people().some(x => x.id === id)) {
     message = starting ? `${nameOf(id)} is aangetikt.` : `${nameOf(id)} bestaat al.`;
   } else {
     updatePlayer(id, p => { p.off = false; });
@@ -94,7 +96,7 @@ function savegame() {
   if (g.type === 'tap' && !g.each) g.each = 1;
   const id = ui.view.id || uid(), game = clone(g);
   delete game.id;
-  put('games', id, game);
+  space().put('games', id, game);
   go('start', { id }, { replace: true });
 }
 

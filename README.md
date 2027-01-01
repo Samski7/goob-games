@@ -37,6 +37,12 @@ npm test
 2. Die past de gegevens aan via `put()` in `src/data/store.js`: meteen bewaard op het toestel, daarna naar Supabase.
 3. `draw()` tekent het hele scherm opnieuw. Wat anderen doen, komt elke 4 seconden binnen en tekent ook opnieuw.
 
+## Games
+
+Via **Games** op het beginscherm speel je dezelfde spellen in een sober uiterlijk, zonder sporen. Het spel staat enkel op
+dat toestel (`src/data/temporary.js`) en wordt na het afronden gewist. Het komt dus niet in de databank, de historiek of
+het klassement. Schermen halen hun gegevens via `space()` (`src/ui/space.js`), zodat ze in beide werken.
+
 ## Iets toevoegen
 
 - **Nieuw bestand in `src/`:** zet het in de lijsten in `index.html` en `sw.js`. `npm test` zegt het als je er een vergeet.

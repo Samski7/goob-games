@@ -1,9 +1,9 @@
-import { data } from '../data/store.js';
 import { newRound } from '../games/index.js';
 import { clone, isObject } from '../lib/objects.js';
+import { space } from './space.js';
 import { ui } from './state.js';
 
-export const currentSession = () => data.sessions[ui.view.id];
+export const currentSession = () => space().data.sessions[ui.view.id];
 
 /**
  * De ronde die nu wordt ingevuld.

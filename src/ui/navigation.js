@@ -2,6 +2,7 @@
  * De open schermen als stapel. syncHistory() brengt de browsergeschiedenis op dezelfde diepte, één stap tegelijk,
  * zodat de terugknop van de gsm altijd precies één scherm teruggaat, ook na snel klikken.
  */
+import { forgetFinished, leaveTemporary } from '../data/temporary.js';
 import { closeDialog } from './dialog.js';
 import { drawFromTop, TABS } from './render.js';
 import { ui } from './state.js';
@@ -33,12 +34,17 @@ function syncHistory() {
 
 function show(view) {
   ui.view = view;
+  if (view.temp) forgetFinished(view.id);
+  else leaveTemporary();
   drawFromTop();
 }
 
 /** Opent een scherm. Staat het al open, dan gaan de schermen erboven dicht. Met replace komt het in de plaats van het huidige. */
 export function go(name, params = {}, { replace = false } = {}) {
-  const view = { name, ...params }, last = stack.length - 1;
+  /* schermen die je vanuit Games opent, horen daar ook bij */
+  const temp = params.temp ?? !!ui.view.temp;
+  if (temp && name === 'home') name = 'games';
+  const view = { name, ...params, temp }, last = stack.length - 1;
   const open = stack.findIndex(x => x.name === name && (x.id || '') === (view.id || ''));
   const betweenTabs = TABS[name] && last > 0 && TABS[ui.view.name];
   if (open >= 0) stack.splice(open, Infinity, view);

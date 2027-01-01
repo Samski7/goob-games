@@ -1,17 +1,22 @@
-import { findGame } from '../../data/catalog.js';
 import { canon, people } from '../../data/players.js';
+import { temporary } from '../../data/temporary.js';
 import { seatsFit, typeOf } from '../../games/index.js';
 import { esc } from '../../lib/dom.js';
 import { byName } from '../../lib/objects.js';
 import { addPlayerForm, avatar, on, topBar } from '../components.js';
 import { rulesText, setupFields } from '../games/index.js';
+import { gameById } from '../space.js';
 import { ui } from '../state.js';
+import { games } from './games.js';
 import { home } from './home.js';
 
 export function start() {
-  const g = findGame(ui.view.id);
-  if (!g) return home();
-  const everyone = people().sort((a, b) => b.last - a.last || byName(a, b)), known = new Set(everyone.map(x => x.id));
+  const g = gameById(ui.view.id);
+  if (!g) return ui.view.temp ? games() : home();
+  const everyone = ui.view.temp
+    ? Object.entries(temporary.players).map(([id, { name }]) => ({ id, name }))
+    : people().sort((a, b) => b.last - a.last || byName(a, b));
+  const known = new Set(everyone.map(x => x.id));
   /* wie ondertussen samengevoegd of weggehaald is, valt uit de keuze */
   ui.picked = [...new Set(ui.picked.map(canon))].filter(p => known.has(p));
 

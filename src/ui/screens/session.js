@@ -8,12 +8,14 @@ import { avatar, topBar } from '../components.js';
 import { currentRound, currentSession } from '../current-round.js';
 import { roundEntry } from '../games/index.js';
 import { scoresheet } from '../scoresheet.js';
+import { ui } from '../state.js';
+import { games } from './games.js';
 import { history } from './history.js';
 import { home } from './home.js';
 
 export function play() {
   const s = currentSession();
-  if (!s) return home();
+  if (!s) return ui.view.temp ? games() : home();
   if (s.done) return done();
   const c = currentRound(s), editing = c.idx != null, no = (editing ? c.idx : s.rounds.length) + 1;
   const ranked = ranking(s), { target, unit, name } = s.game;
@@ -36,14 +38,15 @@ export function play() {
 
 export function done() {
   const s = currentSession();
-  if (!s) return history();
+  if (!s) return ui.view.temp ? games() : history();
   const ranked = ranking(s), won = winners(s).map(p => nameOf(p, s));
   const place = x => `<div class="row"><b style="width:1.6em">${ranked.findIndex(y => y.n === x.n) + 1}.</b>${avatar(x.p, s)}
     <span class="g">${esc(nameOf(x.p, s))}</span><b class="${signClass(x.n)}">${num(x.n)}</b></div>`;
-  return topBar(s.game.name, 'tabhist') +
+  return topBar(s.game.name, ui.view.temp ? 'home' : 'tabhist') +
     `<div class="card podium"><h1>${esc(joinNames(won))} ${won.length > 1 ? 'winnen' : 'wint'}!</h1>
       <p>${num(ranked[0].n)} ${esc(s.game.unit)} na ${plural(s.rounds.length, 'ronde', 'rondes')}, ${day(s.start)}</p></div>
     <div class="card">${ranked.map(place).join('')}</div>
     <button class="b sun wide" data-a="again">Nog eens</button>${chartCard(s)}${scoresheet(s)}
-    <div class="wrap"><button class="b line" data-a="reopen">Verbeteren</button></div>`;
+    <div class="wrap"><button class="b line" data-a="reopen">Verbeteren</button></div>
+    ${ui.view.temp ? '<p class="note">Verlaat je dit scherm, dan is dit spel weg.</p>' : ''}`;
 }

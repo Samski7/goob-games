@@ -1,5 +1,4 @@
 /* Eén luisteraar per soort gebeurtenis voor de hele app, want de schermen worden telkens hertekend. */
-import { put, saveLocally } from '../data/store.js';
 import { DECK } from '../games/bid.js';
 import { kingBalance } from '../games/kingen.js';
 import { $ } from '../lib/dom.js';
@@ -9,6 +8,7 @@ import { drawChart } from './chart.js';
 import { currentRound, currentSession } from './current-round.js';
 import { forms } from './forms.js';
 import { draw } from './render.js';
+import { space } from './space.js';
 import { ui } from './state.js';
 
 const wholeNumber = input => Math.max(0, Math.round(+input.value) || 0);
@@ -32,7 +32,7 @@ function onInput({ target }) {
 function typePoints(player, value) {
   const { id, edit } = ui.view;
   currentRound(currentSession()).pts[player] = value === '' ? '' : +value;
-  if (!edit) saveLocally('sessions', id);
+  if (!edit) space().saveLocally('sessions', id);
 }
 
 function typePointValue(k, input) {
@@ -59,7 +59,7 @@ function changeDeck(input) {
 function onChange({ target }) {
   if (target.dataset.deck) changeDeck(target);
   else if (target.id === 'bfile' && target.files[0]) restoreBackup(target.files[0]);
-  else if (target.dataset.pt && !ui.view.edit) put('sessions', ui.view.id, currentSession());
+  else if (target.dataset.pt && !ui.view.edit) space().put('sessions', ui.view.id, currentSession());
 }
 
 export function startEvents() {

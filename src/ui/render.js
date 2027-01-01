@@ -15,7 +15,10 @@ export const TABS = { home: 'Spelen', history: 'Historiek', rank: 'Klassement', 
 const PARENT_TAB = { done: 'history', player: 'players' };
 
 export function draw() {
-  $('#nav').hidden = locked();
+  const plain = !!ui.view.temp && !locked();
+  document.body.classList.toggle('plain', plain);
+  document.title = plain ? 'Games' : 'Goob Games';
+  $('#nav').hidden = locked() || plain;
   if (locked()) {
     closeDialog();
     if (!$('#pin')) $('#app').innerHTML = gate();

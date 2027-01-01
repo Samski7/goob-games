@@ -14,6 +14,7 @@ export function home() {
       <span class="cap"><b>${esc(featured.name)}</b>Voorspel je slagen</span></button>
     <div class="games">${others.map(gameTile).join('')}
       <button class="game new" data-a="newgame"><i>+</i><span>Nieuw spel</span></button></div>
+    <button class="b line" data-a="games">Games</button>
     <p class="note" id="sync">${statusText()}</p>`;
 }
 

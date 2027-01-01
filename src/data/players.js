@@ -2,6 +2,7 @@
    naam aan, dan is dat één persoon: canon() geeft voor al die nummers hetzelfde, oudste nummer terug. */
 import { winners } from '../games/index.js';
 import { data, derived, put } from './store.js';
+import { temporary } from './temporary.js';
 
 export const cleanName = name => String(name || '').normalize('NFC').trim().replace(/\s+/g, ' ');
 const nameKey = name => cleanName(name).toLowerCase();
@@ -25,8 +26,8 @@ export function updatePlayer(id, change) {
 }
 
 /** Het nummer van wie deze naam al heeft. */
-export function findByName(name) {
-  const key = nameKey(name), id = Object.keys(data.players).find(p => nameKey(data.players[p].name) === key);
+export function findByName(name, players = data.players) {
+  const key = nameKey(name), id = Object.keys(players).find(p => nameKey(players[p].name) === key);
   return id && canon(id);
 }
 
@@ -58,7 +59,8 @@ const activePeople = derived(() => {
 
 export const nameOf = (p, s) =>
   data.players[canon(p)]?.name ||
+  temporary.players[p]?.name ||
   s?.names[p] ||
   Object.values(data.sessions).find(x => x.names[p])?.names[p] ||
   'Iemand';
-export const colorOf = p => data.players[canon(p)]?.color || '#74545b';
+export const colorOf = p => data.players[canon(p)]?.color || temporary.players[p]?.color || '#74545b';

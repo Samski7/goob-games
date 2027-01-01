@@ -1,8 +1,8 @@
 /* Wat er gebeurt bij een tik op een knop met data-a. d = de data-attributen van de knop. */
 import { COLORS } from '../config.js';
-import { findGame, sessionEntries } from '../data/catalog.js';
+import { sessionEntries } from '../data/catalog.js';
 import { canon, nameOf, updatePlayer } from '../data/players.js';
-import { data, put, remove } from '../data/store.js';
+import { temporary } from '../data/temporary.js';
 import { BID_DEFAULTS, bidsMatch, canTurn, cardLimit, maxCards, turnPlan } from '../games/bid.js';
 import { isFinished, newRound, typeOf } from '../games/index.js';
 import { CONTRACTS } from '../games/wiezen.js';
@@ -17,6 +17,7 @@ import { markSeen } from './live.js';
 import { go, previousView } from './navigation.js';
 import { draw, drawFromTop } from './render.js';
 import { PAGE_SIZE } from './screens/history.js';
+import { gameById, space } from './space.js';
 import { ui } from './state.js';
 
 /** Past de lopende ronde aan. Een ronde die je verbetert, wordt pas bij Opslaan bewaard. */
@@ -24,7 +25,7 @@ function changeRound(change) {
   const s = currentSession();
   if (!s || s.done) return draw();
   change(currentRound(s), s);
-  if (!ui.view.edit) put('sessions', ui.view.id, s);
+  if (!ui.view.edit) space().put('sessions', ui.view.id, s);
   draw();
 }
 
@@ -32,7 +33,7 @@ function beginSession(game, players) {
   const id = uid(), rules = clone(game);
   delete rules.u;
   markSeen(id);
-  put('sessions', id, {
+  space().put('sessions', id, {
     gid: game.id,
     game: rules,
     players: [...players],
@@ -48,17 +49,17 @@ function beginSession(game, players) {
 /** Aantal kaarten in het boek; scope zie deckField in games/bid.js. */
 export function setDeck(scope, cards) {
   if (scope === 'game') {
-    const game = findGame(ui.view.id);
+    const game = gameById(ui.view.id);
     if (!game) return;
     const { id, ...rules } = game;
-    put('games', id, { ...rules, deck: cards });
+    space().put('games', id, { ...rules, deck: cards });
   } else {
     const s = currentSession();
     if (!s || s.done || s.rounds.length) return draw();
     s.game.deck = cards;
     const c = currentRound(s);
     if (c.cards > maxCards(s)) c.cards = maxCards(s);
-    put('sessions', ui.view.id, s);
+    space().put('sessions', ui.view.id, s);
   }
   draw();
 }
@@ -67,6 +68,8 @@ export function setDeck(scope, cards) {
 const navigationActions = {
   tab: d => go(d.k),
   home: () => go('home'),
+  games: () => go('games', { temp: true }),
+  leavegames: () => go('home', { temp: false }),
   play: d => go('play', { id: d.id }),
   show: d => go('done', { id: d.id }),
   player: d => go('player', { id: d.id }),
@@ -97,7 +100,8 @@ const navigationActions = {
 /* ---------- een spel kiezen, maken of aanpassen ---------- */
 const gameActions = {
   start(d) {
-    const latest = sessionEntries(() => true)[0];
+    ui.picked = ui.picked.filter(p => !!ui.view.temp === !!temporary.players[p]);
+    const latest = !ui.view.temp && sessionEntries(() => true)[0];
     if (!ui.picked.length && latest) ui.picked = latest[1].players.map(canon);
     go('start', { id: d.id });
   },
@@ -105,20 +109,20 @@ const gameActions = {
     ui.picked = ui.picked.includes(d.id) ? ui.picked.filter(p => p !== d.id) : [...ui.picked, d.id];
     draw();
   },
-  begin: () => beginSession(findGame(ui.view.id), ui.picked),
+  begin: () => beginSession(gameById(ui.view.id), ui.picked),
   again() {
     const s = currentSession();
-    beginSession(findGame(s.gid) || s.game, s.players);
+    beginSession(gameById(s.gid) || s.game, s.players);
   },
   newgame() {
     ui.draft = {
       name: '', type: 'points', unit: 'punten', high: true, each: 1, ...BID_DEFAULTS,
-      color: COLORS[Object.keys(data.games).length % COLORS.length],
+      color: COLORS[Object.keys(space().games()).length % COLORS.length],
     };
     go('edit');
   },
   editgame(d) {
-    ui.draft = clone(findGame(d.id));
+    ui.draft = clone(gameById(d.id));
     go('edit', { id: d.id });
   },
   editback() {
@@ -127,8 +131,8 @@ const gameActions = {
   },
   async delgame() {
     const { id } = ui.view;
-    if (!await ask(`${data.games[id].name} verwijderen? Scores blijven bewaard.`, 'Verwijderen')) return;
-    remove('games', id);
+    if (!await ask(`${space().data.games[id].name} verwijderen?${ui.view.temp ? '' : ' Scores blijven bewaard.'}`, 'Verwijderen')) return;
+    space().remove('games', id);
     go('home');
   },
 };
@@ -141,7 +145,7 @@ const bidActions = {
     c.tricks = {};
   }),
   async turn() {
-    const { id } = ui.view, session = () => data.sessions[id], plan = () => turnPlan(session(), currentRound(session()));
+    const { id } = ui.view, session = () => space().data.sessions[id], plan = () => turnPlan(session(), currentRound(session()));
     const allowed = () =>
       ui.view.name === 'play' && ui.view.id === id && !ui.view.edit &&
       session() && !session().done && canTurn(session(), currentRound(session()));
@@ -153,7 +157,7 @@ const bidActions = {
     if (!await ask('Zeker? Dit kan niet terug.', 'Ja, dalen')) return;
     if (!allowed() || session().rounds.length !== rounds) return draw();
     session().down = plan().at;
-    put('sessions', id, session());
+    space().put('sessions', id, session());
     draw();
   },
   bid: d => changeRound(c => { c.bids[d.p] = +d.n; }),
@@ -224,7 +228,7 @@ const sessionActions = {
       s.rounds.push(round);
       s.live = {};
     }
-    put('sessions', ui.view.id, s);
+    space().put('sessions', ui.view.id, s);
     drawFromTop();
   },
   editround(d) {
@@ -239,24 +243,25 @@ const sessionActions = {
     draw();
   },
   async finish() {
-    const { id } = ui.view, s = data.sessions[id];
-    if (!await ask(isFinished(s) ? 'Spel afronden?' : 'Spel afronden? De huidige ronde telt niet mee.', 'Afronden')) return;
-    Object.assign(s, { done: true, fin: true, end: Date.now(), live: {} });
-    put('sessions', id, s);
+    const { id } = ui.view, s = space().data.sessions[id];
+    const question = isFinished(s) ? 'Spel afronden?' : 'Spel afronden? De huidige ronde telt niet mee.';
+    if (!await ask(question + (ui.view.temp ? ' Daarna wordt alles gewist.' : ''), 'Afronden')) return;
+    Object.assign(s, { done: true, fin: !ui.view.temp, end: Date.now(), live: {} });
+    space().put('sessions', id, s);
     go('done', { id }, { replace: true });
   },
   reopen() {
-    const { id } = ui.view, s = data.sessions[id];
-    Object.assign(s, { done: false, fin: true });
-    put('sessions', id, s);
+    const { id } = ui.view, s = space().data.sessions[id];
+    Object.assign(s, { done: false, fin: !ui.view.temp });
+    space().put('sessions', id, s);
     go('play', { id }, { replace: true });
   },
   async delsess() {
     /* een spel dat ooit afgerond is (fin), kan niemand nog weggooien */
-    const { id } = ui.view, removable = () => data.sessions[id] && !data.sessions[id].fin;
-    if (!removable() || data.sessions[id].done) return;
+    const { id } = ui.view, removable = () => space().data.sessions[id] && !space().data.sessions[id].fin;
+    if (!removable() || space().data.sessions[id].done) return;
     if (!await ask('Spel weggooien? Alle rondes zijn dan weg.', 'Weggooien') || !removable()) return;
-    remove('sessions', id);
+    space().remove('sessions', id);
     go('home');
   },
 };
